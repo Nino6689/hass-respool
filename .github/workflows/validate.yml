@@ -26,6 +26,3 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
-          # The icons ship inside the integration (custom_components/respool/brand)
-          # rather than in the home-assistant/brands repository.
-          ignore: brands
