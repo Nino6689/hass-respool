@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ..const import ADAPTER_MANUAL
+from ..const import ADAPTER_MANUAL, SUPPORT_MANUAL
 from ..models import Slot
 from .base import Adapter
 
@@ -21,6 +21,7 @@ class ManualAdapter(Adapter):
     """Slots the user creates with respool.add_manual_slot."""
 
     key = ADAPTER_MANUAL
+    support = SUPPORT_MANUAL
     name = "Manual"
     domain = None
 

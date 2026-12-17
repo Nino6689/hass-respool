@@ -34,9 +34,22 @@ async def test_info(hass: HomeAssistant, hass_ws_client: WebSocketGenerator) -> 
     assert info["spoolman"] == {"enabled": False, "url": None}
     assert info["low_threshold_pct"] == 15
     adapters = {a["key"]: a for a in info["adapters"]}
-    assert adapters["anycubic"] == {"key": "anycubic", "name": "Anycubic", "ready": True}
+    assert adapters["anycubic"] == {
+        "key": "anycubic",
+        "name": "Anycubic",
+        "ready": True,
+        "support": "verified",
+    }
     assert adapters["bambu"]["ready"] is False
     assert adapters["manual"]["ready"] is True
+    assert {key: a["support"] for key, a in adapters.items()} == {
+        "anycubic": "verified",
+        "bambu": "source",
+        "creality": "source",
+        "elegoo": "source",
+        "prusalink": "source",
+        "manual": "manual",
+    }
 
 
 async def test_commands_need_no_admin(

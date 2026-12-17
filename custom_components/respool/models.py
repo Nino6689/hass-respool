@@ -47,6 +47,10 @@ COMPUTED_FIELDS = frozenset(
 
 HEX_RE = re.compile(r"^#?([0-9a-fA-F]{6})([0-9a-fA-F]{2})?$")
 
+# Slot kinds (contract section 4).
+SLOT_KIND_SLOT = "slot"
+SLOT_KIND_ACTIVE = "active"
+
 # Merge consecutive usage from the same source and slot inside this window,
 # so a sensor that ticks every few seconds doesn't grow the history forever.
 USAGE_MERGE_SECONDS = 900
@@ -402,22 +406,34 @@ class Slot:
     printer_key: dict[str, str] = field(default_factory=dict)
     can_write: bool = False
     write_note: str | None = None
+    # "slot" (a position the printer reports reels in) or "active" (contract 4.1).
+    kind: str = SLOT_KIND_SLOT
+    reported_remaining_g: float | None = None
     # Not part of the contract: used by the adapter for writes and attribution.
     context: dict[str, Any] = field(default_factory=dict, compare=False, repr=False)
 
+    @property
+    def is_active(self) -> bool:
+        """Return True for an active-spool slot (contract 4.1)."""
+        return self.kind == SLOT_KIND_ACTIVE
+
     def public(self, spool_id: str | None) -> dict[str, Any]:
         """Return the contract slot object."""
+        active = self.is_active
         return {
             "slot_id": self.slot_id,
             "adapter": self.adapter,
             "printer": self.printer,
             "unit": self.unit,
             "label": self.label,
-            "loaded": self.loaded,
+            # An active slot holds whatever the user bound to it.
+            "loaded": spool_id is not None if active else self.loaded,
             "material": self.material,
             "color_hex": self.color_hex,
             "reported_remaining_pct": self.reported_remaining_pct,
-            "printer_key": dict(self.printer_key),
+            "kind": self.kind,
+            "reported_remaining_g": self.reported_remaining_g,
+            "printer_key": {} if active else dict(self.printer_key),
             "spool_id": spool_id,
             "can_write": self.can_write,
             "write_note": self.write_note,

@@ -33,7 +33,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 import voluptuous as vol
 
-from ..const import ADAPTER_ANYCUBIC, LOGGER
+from ..const import ADAPTER_ANYCUBIC, LOGGER, SUPPORT_VERIFIED
 from ..models import Slot, SpoolEntry, to_float
 from .base import EntityAdapter, Tracked, WriteError, device_label, state_value
 from .common import hex6, material_base, rgb
@@ -81,6 +81,7 @@ class AnycubicAdapter(EntityAdapter):
     """ACE slots from the Anycubic integration."""
 
     key = ADAPTER_ANYCUBIC
+    support = SUPPORT_VERIFIED
     name = "Anycubic"
     domain = DOMAIN
 
@@ -147,6 +148,11 @@ class AnycubicAdapter(EntityAdapter):
             sku = attrs.get("sku") if available else None
             if available and not isinstance(loaded, bool):
                 loaded = None
+            remaining_g = (
+                to_float(state_value(self.get_state(roles.get("remaining"))))
+                if available and loaded is not False
+                else None
+            )
             if not self.allow_writes:
                 can_write, note = False, "Printer writes are turned off in ReSpool's options."
             elif not has_action:
@@ -170,6 +176,7 @@ class AnycubicAdapter(EntityAdapter):
                     reported_remaining_pct=to_float(attrs.get("consumables_percent"))
                     if available
                     else None,
+                    reported_remaining_g=remaining_g,
                     printer_key={"anycubic_sku": str(sku)} if sku else {},
                     can_write=can_write,
                     write_note=note,

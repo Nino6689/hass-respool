@@ -95,11 +95,16 @@ token with refresh. Custom WebSocket commands, all admin-free:
 
 | type | request | response |
 |---|---|---|
-| `respool/info` | – | `{"contract": 1, "version": "x.y.z", "adapters": [{"key":"anycubic","name":"Anycubic","ready":true}], "spoolman": {"enabled": bool, "url": str?}, "low_threshold_pct": 15}` |
+| `respool/info` | – | `{"contract": 1, "version": "x.y.z", "adapters": [{"key":"anycubic","name":"Anycubic","ready":true,"support":"verified"}], "spoolman": {"enabled": bool, "url": str?}, "low_threshold_pct": 15}` |
 | `respool/spools` | `{"include_archived": bool}` | `{"spools": [record…]}` |
 | `respool/slots` | – | `{"slots": [slot…]}` (see 4) |
 | `respool/apply` | `{"ops": [op…]}` | `{"results": [{"op_id": str, "ok": bool, "error": str?, "spool": record?}]}` |
 | `respool/subscribe` | – | event stream: `{"kind": "spool", "spool": record}` / `{"kind": "removed", "id": str}` / `{"kind": "slots", "slots": [slot…]}`; first message is a full snapshot `{"kind": "snapshot", "spools": [...], "slots": [...]}` |
+
+`support` says how far an adapter has been checked: `verified` (on a real printer),
+`source` (written from the printer integration's source code, not yet checked on a
+real printer), or `manual` (the user chose the entities or supplies the figures).
+An app shows it next to the adapter's name; a missing value means `source`.
 
 ### Operations (`respool/apply`)
 
@@ -135,12 +140,18 @@ The same operations exist as HA actions for automations and scripts:
   "loaded": true,
   "material": "PLA", "color_hex": "#FFFFFF",
   "reported_remaining_pct": 63,
+  "kind": "slot",
+  "reported_remaining_g": 412.5,
   "printer_key": {"bambu_tray_uuid": "…"},
   "spool_id": "uuid-or-null",
   "can_write": true,
   "write_note": "Needs LAN Mode with Developer Mode on this printer."
 }
 ```
+
+`kind` is `"slot"` (a position the printer reports reels in) or `"active"` (see 4.1);
+absent means `"slot"`. `reported_remaining_g` is the grams the printer reports left on
+the loaded reel, or null when it reports none; `reported_remaining_pct` stays as before.
 
 `slot_id` is `<adapter>:<HA device id>:<unit kind>:<unit index>:<slot index>`,
 built from **registry ids**, never from entity names, so renaming entities never
@@ -150,6 +161,16 @@ automatically (`slot.source = "printer"`).
 A binding is released when its slot is emptied (it reported a reel, then none),
 or when the slot reports a reel with a different key. A spool the user puts in a
 slot that is empty at the time stays bound while it waits to be loaded.
+
+### 4.1 Active spool
+
+A printer that reports how much filament each print used, but has no reel reader,
+gets one slot with `"kind": "active"`, `slot_id` `<adapter>:<HA device id>:active:0:0`
+and label `<printer> · Active spool`. Only the user binds it (`assign` / `unassign`):
+it is never released because the printer reports nothing loaded, and its
+`printer_key` is always `{}`. `loaded` is true while a spool is bound. Each finished
+or stopped print's usage is charged to the bound spool, and `respool_consumed` fires
+with `"source": "print"`.
 
 ## 5. Events
 

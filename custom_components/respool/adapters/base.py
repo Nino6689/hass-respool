@@ -18,7 +18,7 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.event import async_track_state_change_event
 
-from ..const import LOGGER
+from ..const import LOGGER, SUPPORT_SOURCE
 from ..models import Slot, SpoolEntry
 
 if TYPE_CHECKING:
@@ -61,6 +61,10 @@ class Adapter:
     key: str = ""
     name: str = ""
     domain: str | None = None
+    # How far the adapter has been checked (contract section 3): "verified" on a
+    # real printer, "source" from the integration's source code, "manual" when
+    # the user picks the entities or supplies the figures.
+    support: str = SUPPORT_SOURCE
 
     def __init__(self, hass: HomeAssistant, manager: RespoolManager) -> None:
         """Initialise the adapter."""

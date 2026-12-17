@@ -50,6 +50,11 @@ ADAPTER_KEYS: Final = (
     ADAPTER_MANUAL,
 )
 
+# Adapter support levels (contract section 3).
+SUPPORT_VERIFIED: Final = "verified"
+SUPPORT_SOURCE: Final = "source"
+SUPPORT_MANUAL: Final = "manual"
+
 # Events (contract section 5).
 EVENT_RUNNING_LOW: Final = "respool_running_low"
 EVENT_EMPTY: Final = "respool_empty"

@@ -226,9 +226,13 @@ def test_slot_public_shape() -> None:
         "material",
         "color_hex",
         "reported_remaining_pct",
+        "kind",
+        "reported_remaining_g",
         "printer_key",
         "spool_id",
         "can_write",
         "write_note",
     }
     assert public["spool_id"] == "abc"
+    assert public["kind"] == "slot"
+    assert public["reported_remaining_g"] is None

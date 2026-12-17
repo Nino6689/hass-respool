@@ -119,7 +119,8 @@ class RespoolManager:
             "contract": CONTRACT_VERSION,
             "version": self.version,
             "adapters": [
-                {"key": a.key, "name": a.name, "ready": a.ready} for a in self.adapters.values()
+                {"key": a.key, "name": a.name, "ready": a.ready, "support": a.support}
+                for a in self.adapters.values()
             ],
             "spoolman": {
                 "enabled": self.spoolman_url is not None,

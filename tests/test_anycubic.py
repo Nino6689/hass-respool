@@ -79,10 +79,15 @@ async def test_slots_from_house_fixture(hass: HomeAssistant) -> None:
     assert first["color_hex"] == "#2196F3"
     assert first["printer_key"] == {"anycubic_sku": SKU_SLOT1}
     assert first["can_write"] is False  # the fake integration has no actions yet
+    assert first["kind"] == "slot"
+    # Grams left as the integration reports them (…_filament_remaining).
+    assert first["reported_remaining_g"] == 820.5
+    assert slots[slot_id(printer, 0, 1)]["reported_remaining_g"] == 289.5
     # Slot 3 holds an untagged reel; slot 4 is unavailable in the house data.
     assert slots[slot_id(printer, 0, 2)]["printer_key"] == {}
     assert slots[slot_id(printer, 0, 3)]["loaded"] is None
     assert slots[slot_id(printer, 0, 3)]["material"] is None
+    assert slots[slot_id(printer, 0, 3)]["reported_remaining_g"] is None
 
 
 async def test_sku_binds_spool_and_syncs_weight(hass: HomeAssistant) -> None:
