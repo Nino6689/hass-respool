@@ -10,6 +10,10 @@ import logging
 import os
 import sys
 
+# This file's own folder holds the stand-in integrations under
+# custom_components/; left on sys.path it would shadow the config dir's.
+sys.path.pop(0)
+
 from homeassistant.__main__ import main
 
 code = main()
