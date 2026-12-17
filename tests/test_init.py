@@ -29,7 +29,8 @@ async def test_spool_device_and_entities(hass: HomeAssistant) -> None:
     assert device is not None
     assert device.name == "Blue PLA"
     assert device.model == "Anycubic PLA"
-    assert device.sw_version is None and device.hw_version is None
+    assert device.sw_version is None
+    assert device.hw_version is None
 
     ent_reg = er.async_get(hass)
     entities = {e.translation_key: e for e in er.async_entries_for_device(ent_reg, device.id)}

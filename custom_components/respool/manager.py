@@ -28,7 +28,7 @@ from .const import (
 )
 from .models import RecordError, Slot, SpoolEntry, normalise_id, parse_time
 from .registry import SpoolRegistry
-from .spoolman import SpoolmanMirror, url_host
+from .spoolman import SpoolmanMirror, url_host, url_without_credentials
 from .websocket import subscribers
 
 WRITE_TIMEOUT = 30
@@ -117,7 +117,10 @@ class RespoolManager:
             "adapters": [
                 {"key": a.key, "name": a.name, "ready": a.ready} for a in self.adapters.values()
             ],
-            "spoolman": {"enabled": self.spoolman_url is not None, "url": self.spoolman_url},
+            "spoolman": {
+                "enabled": self.spoolman_url is not None,
+                "url": url_without_credentials(self.spoolman_url),
+            },
             "low_threshold_pct": self.registry.threshold_pct,
         }
 

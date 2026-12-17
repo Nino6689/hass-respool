@@ -85,11 +85,13 @@ async def test_apply_every_op(hass: HomeAssistant, hass_ws_client: WebSocketGene
         {"op_id": "12", "type": "consume", "id": SPOOL_ID, "grams": 1, "source": 5},
         {"op_id": "13", "type": "measure", "id": SPOOL_ID_2, "measured_g": 1, "measured_at": "x"},
     )
-    assert results[0]["ok"] and results[0]["created"]
+    assert results[0]["ok"]
+    assert results[0]["created"]
     assert results[1]["spool"]["remaining_g"] == 812
     assert results[2]["spool"]["remaining_g"] == 770.8
     assert results[2]["spool"]["consumed_g"] == 41.2
-    assert not results[3]["ok"] and "unknown slot" in results[3]["error"]
+    assert not results[3]["ok"]
+    assert "unknown slot" in results[3]["error"]
     assert results[4]["ok"]
     assert results[5]["spool"]["archived_at"]
     assert results[6]["spool"]["archived_at"] is None
@@ -118,10 +120,13 @@ async def test_apply_is_idempotent(hass: HomeAssistant, hass_ws_client: WebSocke
     failed = await apply(client, {"op_id": "f", "type": "consume", "id": SPOOL_ID, "grams": -1})
     again = await apply(client, {"op_id": "f", "type": "consume", "id": SPOOL_ID, "grams": 5})
     assert not failed[0]["ok"]
-    assert again[0]["replayed"] and not again[0]["ok"]
+    assert again[0]["replayed"]
+    assert not again[0]["ok"]
     deleted = await apply(client, {"op_id": "d", "type": "delete", "id": SPOOL_ID})
     replay = await apply(client, {"op_id": "d", "type": "delete", "id": SPOOL_ID})
-    assert deleted[0]["ok"] and replay[0]["ok"] and "spool" not in replay[0]
+    assert deleted[0]["ok"]
+    assert replay[0]["ok"]
+    assert "spool" not in replay[0]
 
 
 async def test_spools_and_slots(hass: HomeAssistant, hass_ws_client: WebSocketGenerator) -> None:
@@ -169,7 +174,8 @@ async def test_subscribe(hass: HomeAssistant, hass_ws_client: WebSocketGenerator
         kinds.append(event["kind"])
         if event["kind"] == "slots":
             assert event["slots"][0]["spool_id"] == SPOOL_ID
-    assert "spool" in kinds and "slots" in kinds
+    assert "spool" in kinds
+    assert "slots" in kinds
 
     await apply(other, {"op_id": "2", "type": "delete", "id": SPOOL_ID})
     removed = None

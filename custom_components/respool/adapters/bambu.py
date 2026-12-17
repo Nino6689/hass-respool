@@ -195,11 +195,11 @@ class BambuAdapter(EntityAdapter):
     def _writable(self, printer_id: str) -> tuple[bool, str]:
         if not self.allow_writes:
             return False, "Printer writes are turned off in ReSpool's options."
-        if not self.hass.services.has_service(DOMAIN, "set_filament"):
-            return False, "The Bambu Lab integration offers no set_filament action."
         devmode = self._printer_roles(printer_id).get("devmode")
         if devmode is None or state_value(self.get_state(devmode)) != "on":
             return False, WRITE_NOTE
+        if not self.hass.services.has_service(DOMAIN, "set_filament"):
+            return False, "The Bambu Lab integration offers no set_filament action."
         return True, WRITE_NOTE
 
     def slots(self) -> list[Slot]:

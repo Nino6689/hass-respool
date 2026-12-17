@@ -66,6 +66,16 @@ def normalise_url(url: str) -> str:
     return cleaned
 
 
+def url_without_credentials(url: str | None) -> str | None:
+    """Return the URL without any user:password@ part (it is shown to non-admins)."""
+    if not url:
+        return None
+    parts = urlsplit(url)
+    host = parts.hostname or ""
+    port = f":{parts.port}" if parts.port else ""
+    return f"{parts.scheme}://{host}{port}{parts.path}"
+
+
 def url_host(url: str | None) -> str | None:
     """Return only scheme and host of a URL (for logs and diagnostics)."""
     if not url:
@@ -350,8 +360,10 @@ class SpoolmanMirror:
         if not changes:
             return
         # Send the initial weight first: Spoolman turns remaining into used
-        # weight against the stored initial weight.
-        if "initial_weight" in changes and "remaining_weight" in changes:
+        # weight against the stored initial weight, and keeps used weight
+        # (not remaining) when only the initial weight changes.
+        if "initial_weight" in changes:
+            changes["remaining_weight"] = wanted["remaining_weight"]
             await self.client.patch(
                 "spool", int(remote_spool["id"]), {"initial_weight": changes.pop("initial_weight")}
             )

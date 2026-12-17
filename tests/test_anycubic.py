@@ -483,6 +483,7 @@ async def test_classification_edges(
     assert adapter.ready is False
     tracked = adapter.tracked.get(entry_.id)
     if unique_id.endswith("ace_slot_2"):
-        assert tracked is not None and tracked.role == "slot"
+        assert tracked is not None
+        assert tracked.role == "slot"
     else:
         assert tracked is None

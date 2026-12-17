@@ -164,9 +164,12 @@ class ElegooAdapter(EntityAdapter):
         ):
             if cancel := self._pending.pop(device_id, None):
                 cancel()
-            self._pending[device_id] = async_call_later(
-                self.hass, SETTLE_SECONDS, lambda _now: self._charge_task(device_id)
-            )
+
+            @callback
+            def _settled(_now: Any) -> None:
+                self._charge_task(device_id)
+
+            self._pending[device_id] = async_call_later(self.hass, SETTLE_SECONDS, _settled)
 
     @callback
     def _charge_task(self, device_id: str) -> None:
