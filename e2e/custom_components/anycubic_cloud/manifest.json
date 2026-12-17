@@ -1,0 +1,10 @@
+{
+  "domain": "anycubic_cloud",
+  "name": "Fake Anycubic ACE (ReSpool end-to-end test only)",
+  "codeowners": [],
+  "config_flow": true,
+  "documentation": "https://github.com/Nino6689/hass-respool/blob/main/docs/E2E.md",
+  "iot_class": "local_push",
+  "requirements": [],
+  "version": "0.0.0"
+}

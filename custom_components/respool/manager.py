@@ -390,6 +390,11 @@ class RespoolManager:
             message = "The printer integration did not answer in time."
             self.async_write_refused(adapter, slot.printer, message)
             return {"ok": False, "error": message}
+        except Exception as err:  # noqa: BLE001 - another integration's bug must not fail the op
+            LOGGER.exception("The %s action failed unexpectedly", adapter.name)
+            message = f"The printer integration failed: {type(err).__name__}: {err}"
+            self.async_write_refused(adapter, slot.printer, message)
+            return {"ok": False, "error": message}
         self.async_write_ok(adapter)
         return {"ok": True, "note": note}
 

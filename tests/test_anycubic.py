@@ -487,3 +487,28 @@ async def test_classification_edges(
         assert tracked.role == "slot"
     else:
         assert tracked is None
+
+
+async def test_slot_write_crash_does_not_fail_the_batch(hass: HomeAssistant) -> None:
+    """A bug in the printer integration's action is a refused write, not a failed op."""
+    printer = add_anycubic(hass)
+    async_mock_service(hass, "number", "set_value")
+
+    async def crash(call: ServiceCall) -> None:
+        raise RuntimeError("boom")
+
+    hass.services.async_register("anycubic_cloud", "multi_color_box_set_slot_pla", crash)
+    await setup_respool(hass)
+    results = await apply(
+        hass,
+        {"type": "upsert", "spool": spool_record(aliases={}, color_hex="#FFFFFF")},
+        {"type": "assign", "id": SPOOL_ID, "slot_id": slot_id(printer, 0, 2)},
+        {"type": "measure", "id": SPOOL_ID, "measured_g": 500},
+    )
+    assert [r["ok"] for r in results] == [True, True, True]
+    assert results[1]["write"] == {
+        "ok": False,
+        "error": "The printer integration failed: RuntimeError: boom",
+    }
+    assert spool(hass)["slot"]["slot_id"] == slot_id(printer, 0, 2)
+    assert ir.async_get(hass).async_get_issue(DOMAIN, "write_refused_anycubic")

@@ -16,7 +16,6 @@ from .const import (
     EVENT_CONSUMED,
     EVENT_EMPTY,
     EVENT_RUNNING_LOW,
-    LOGGER,
     OP_LOG_SIZE,
     SAVE_DELAY,
     STORAGE_KEY,
@@ -507,11 +506,3 @@ class SpoolRegistry:
             raise RecordError(f"no manual slot {key}")
         del self.manual_slots[key]
         self.async_schedule_save()
-
-    def log_summary(self) -> str:
-        """Short summary for debug logs."""
-        return f"{len(self.spools)} spools, {len(self._ops)} op ids"
-
-
-def _debug(msg: str, *args: Any) -> None:  # pragma: no cover - debug helper
-    LOGGER.debug(msg, *args)
