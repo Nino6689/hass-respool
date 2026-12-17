@@ -37,6 +37,7 @@
           "adapter_elegoo": "Elegoo",
           "adapter_prusalink": "PrusaLink",
           "adapter_moonraker": "Moonraker (Klipper)",
+          "adapter_custom": "Custom slots",
           "adapter_manual": "Manual slots"
         },
         "data_description": {
@@ -49,6 +50,7 @@
           "adapter_elegoo": "Read Canvas trays and per-print grams from the Elegoo integration. Not tested on a printer.",
           "adapter_prusalink": "Show the loaded material of PrusaLink printers. PrusaLink reports no filament use.",
           "adapter_moonraker": "One active spool per Klipper printer from the Moonraker integration. Each print's filament use is charged to the spool you assign. Not tested on a printer.",
+          "adapter_custom": "Slots you describe with entities of any printer: Add custom slot on ReSpool's integration page.",
           "adapter_manual": "Named slots you create for printers Home Assistant can't see."
         }
       }
@@ -57,6 +59,99 @@
       "cannot_connect": "Could not reach that address.",
       "invalid_url": "Enter a full address starting with http:// or https://.",
       "not_spoolman": "That address answers, but not like Spoolman. Check the port and that it is Spoolman's address."
+    }
+  },
+  "config_subentries": {
+    "custom_slot": {
+      "entry_type": "Custom slot",
+      "initiate_flow": {
+        "user": "Add custom slot",
+        "reconfigure": "Edit custom slot"
+      },
+      "step": {
+        "user": {
+          "title": "Add a custom slot",
+          "description": "Describe a slot of any printer with entities it already has. Pick at least one entity. Entities another ReSpool adapter reads can't be picked, so nothing is counted twice.",
+          "data": {
+            "name": "Name",
+            "material_entity": "Material",
+            "loaded_entity": "Reel loaded",
+            "color_entity": "Colour",
+            "remaining_entity": "Filament left",
+            "remaining_unit": "Filament left is in",
+            "used_entity": "Filament used",
+            "used_measure": "Filament used is a",
+            "used_mode": "Filament used counts",
+            "printing_entity": "Printing"
+          },
+          "data_description": {
+            "name": "What to call the slot, for example \"Ender 3 spool holder\".",
+            "material_entity": "Optional. An entity whose state is the loaded material (PLA, PETG…). With this or a loaded entity, ReSpool treats this as a slot that reports its reel; without both, as an active spool you assign yourself.",
+            "loaded_entity": "Optional. On (or true, loaded) while a reel is in the slot, for example a filament runout sensor.",
+            "color_entity": "Optional. An entity whose state (or color_hex attribute) is a colour like #RRGGBB.",
+            "remaining_entity": "Optional. How much filament the printer says is left on the reel.",
+            "remaining_unit": "Percent of the reel, or grams.",
+            "used_entity": "Optional. How much filament the printer has used. ReSpool charges its increases to the spool you assign, never a decrease, and skips unavailable states.",
+            "used_measure": "Mass is read in g (or kg); length in mm, cm or m from the entity's unit, then turned into grams with the assigned spool's diameter and density.",
+            "used_mode": "Cumulative: a running total that only grows (a drop is a reset). Per print: starts again from zero with each print.",
+            "printing_entity": "Optional. On (or printing, running, paused) during a print. With it, each print's usage is charged once when the print ends."
+          }
+        },
+        "reconfigure": {
+          "title": "Edit the custom slot",
+          "description": "Change the entities this slot reads. A spool assigned to it stays assigned.",
+          "data": {
+            "name": "Name",
+            "material_entity": "Material",
+            "loaded_entity": "Reel loaded",
+            "color_entity": "Colour",
+            "remaining_entity": "Filament left",
+            "remaining_unit": "Filament left is in",
+            "used_entity": "Filament used",
+            "used_measure": "Filament used is a",
+            "used_mode": "Filament used counts",
+            "printing_entity": "Printing"
+          },
+          "data_description": {
+            "name": "What to call the slot, for example \"Ender 3 spool holder\".",
+            "material_entity": "Optional. An entity whose state is the loaded material (PLA, PETG…). With this or a loaded entity, ReSpool treats this as a slot that reports its reel; without both, as an active spool you assign yourself.",
+            "loaded_entity": "Optional. On (or true, loaded) while a reel is in the slot, for example a filament runout sensor.",
+            "color_entity": "Optional. An entity whose state (or color_hex attribute) is a colour like #RRGGBB.",
+            "remaining_entity": "Optional. How much filament the printer says is left on the reel.",
+            "remaining_unit": "Percent of the reel, or grams.",
+            "used_entity": "Optional. How much filament the printer has used. ReSpool charges its increases to the spool you assign, never a decrease, and skips unavailable states.",
+            "used_measure": "Mass is read in g (or kg); length in mm, cm or m from the entity's unit, then turned into grams with the assigned spool's diameter and density.",
+            "used_mode": "Cumulative: a running total that only grows (a drop is a reset). Per print: starts again from zero with each print.",
+            "printing_entity": "Optional. On (or printing, running, paused) during a print. With it, each print's usage is charged once when the print ends."
+          }
+        }
+      },
+      "error": {
+        "name_required": "Give the slot a name.",
+        "no_entities": "Pick at least one entity.",
+        "entity_claimed": "The {adapter} adapter already reads this entity. Turn that adapter off in ReSpool's options to use it here.",
+        "used_in_another_slot": "Another custom slot already reads this entity, so its usage would be counted twice."
+      }
+    }
+  },
+  "selector": {
+    "remaining_unit": {
+      "options": {
+        "percent": "Percent",
+        "grams": "Grams"
+      }
+    },
+    "used_measure": {
+      "options": {
+        "mass": "Mass (g)",
+        "length": "Length (mm, cm or m)"
+      }
+    },
+    "used_mode": {
+      "options": {
+        "cumulative": "A running total",
+        "per_print": "Each print from zero"
+      }
     }
   },
   "entity": {

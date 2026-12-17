@@ -4,13 +4,28 @@ from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigEntryState,
+    ConfigFlow,
+    ConfigFlowResult,
+    ConfigSubentry,
+    ConfigSubentryFlow,
+    OptionsFlow,
+    SubentryFlowResult,
+)
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.selector import (
     BooleanSelector,
+    EntitySelector,
+    EntitySelectorConfig,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
     TextSelector,
     TextSelectorConfig,
     TextSelectorType,
@@ -18,13 +33,32 @@ from homeassistant.helpers.selector import (
 import voluptuous as vol
 
 from .const import (
+    ADAPTER_CUSTOM,
     ADAPTER_KEYS,
     CONF_ADAPTER_PREFIX,
     CONF_ALLOW_WRITES,
+    CONF_COLOR_ENTITY,
+    CONF_LOADED_ENTITY,
     CONF_LOW_THRESHOLD,
+    CONF_MATERIAL_ENTITY,
+    CONF_NAME,
+    CONF_PRINTING_ENTITY,
+    CONF_REMAINING_ENTITY,
+    CONF_REMAINING_UNIT,
     CONF_SPOOLMAN_URL,
+    CONF_USED_ENTITY,
+    CONF_USED_MEASURE,
+    CONF_USED_MODE,
+    CUSTOM_ENTITY_KEYS,
     DEFAULT_LOW_THRESHOLD,
     DOMAIN,
+    MEASURE_LENGTH,
+    MEASURE_MASS,
+    MODE_CUMULATIVE,
+    MODE_PER_PRINT,
+    REMAINING_GRAMS,
+    REMAINING_PERCENT,
+    SUBENTRY_CUSTOM_SLOT,
 )
 from .spoolman import NotSpoolman, SpoolmanError, async_validate_spoolman, normalise_url
 
@@ -100,6 +134,14 @@ class RespoolConfigFlow(ConfigFlow, domain=DOMAIN):
         """Return the options flow."""
         return RespoolOptionsFlow()
 
+    @classmethod
+    @callback
+    def async_get_supported_subentry_types(
+        cls, config_entry: ConfigEntry
+    ) -> dict[str, type[ConfigSubentryFlow]]:
+        """Custom slots are added, edited and deleted as subentries."""
+        return {SUBENTRY_CUSTOM_SLOT: CustomSlotFlow}
+
 
 class RespoolOptionsFlow(OptionsFlow):
     """Change the threshold, Spoolman URL, adapters and printer writes."""
@@ -132,3 +174,137 @@ class RespoolOptionsFlow(OptionsFlow):
             data_schema=self.add_suggested_values_to_schema(vol.Schema(fields), suggested),
             errors=errors,
         )
+
+
+NUMERIC_DOMAINS = ["sensor", "number", "input_number"]
+
+
+def custom_slot_schema() -> vol.Schema:
+    """Return the form for a custom slot."""
+
+    def select(options: list[str], key: str) -> SelectSelector:
+        return SelectSelector(
+            SelectSelectorConfig(
+                options=options, translation_key=key, mode=SelectSelectorMode.DROPDOWN
+            )
+        )
+
+    return vol.Schema(
+        {
+            vol.Required(CONF_NAME): TextSelector(),
+            vol.Optional(CONF_MATERIAL_ENTITY): EntitySelector(),
+            vol.Optional(CONF_LOADED_ENTITY): EntitySelector(),
+            vol.Optional(CONF_COLOR_ENTITY): EntitySelector(),
+            vol.Optional(CONF_REMAINING_ENTITY): EntitySelector(
+                EntitySelectorConfig(domain=NUMERIC_DOMAINS)
+            ),
+            vol.Required(CONF_REMAINING_UNIT, default=REMAINING_PERCENT): select(
+                [REMAINING_PERCENT, REMAINING_GRAMS], CONF_REMAINING_UNIT
+            ),
+            vol.Optional(CONF_USED_ENTITY): EntitySelector(
+                EntitySelectorConfig(domain=NUMERIC_DOMAINS)
+            ),
+            vol.Required(CONF_USED_MEASURE, default=MEASURE_MASS): select(
+                [MEASURE_MASS, MEASURE_LENGTH], CONF_USED_MEASURE
+            ),
+            vol.Required(CONF_USED_MODE, default=MODE_CUMULATIVE): select(
+                [MODE_CUMULATIVE, MODE_PER_PRINT], CONF_USED_MODE
+            ),
+            vol.Optional(CONF_PRINTING_ENTITY): EntitySelector(),
+        }
+    )
+
+
+class CustomSlotFlow(ConfigSubentryFlow):
+    """Describe a slot of any printer with entities (add and edit)."""
+
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        """Add a custom slot."""
+        return await self._form("user", user_input, None)
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Edit a custom slot."""
+        return await self._form("reconfigure", user_input, self._get_reconfigure_subentry())
+
+    async def _form(
+        self, step_id: str, user_input: dict[str, Any] | None, subentry: ConfigSubentry | None
+    ) -> SubentryFlowResult:
+        errors: dict[str, str] = {}
+        placeholders = {"adapter": ""}
+        if user_input is not None:
+            data = self._validate(user_input, subentry, errors, placeholders)
+            if not errors:
+                entry = self._get_entry()
+                if subentry is None:
+                    return self.async_create_entry(title=data[CONF_NAME], data=data)
+                return self.async_update_and_abort(
+                    entry, subentry, title=data[CONF_NAME], data=data
+                )
+            suggested = user_input
+        else:
+            suggested = self._shown(subentry.data) if subentry else {}
+        return self.async_show_form(
+            step_id=step_id,
+            data_schema=self.add_suggested_values_to_schema(custom_slot_schema(), suggested),
+            errors=errors,
+            description_placeholders=placeholders,
+        )
+
+    def _shown(self, data: Any) -> dict[str, Any]:
+        """Return stored settings with registry ids turned back into entity ids."""
+        ent_reg = er.async_get(self.hass)
+        shown = dict(data)
+        for key in CUSTOM_ENTITY_KEYS:
+            if shown.get(key):
+                shown[key] = er.async_resolve_entity_id(ent_reg, shown[key]) or shown[key]
+        return shown
+
+    def _validate(
+        self,
+        user_input: dict[str, Any],
+        subentry: ConfigSubentry | None,
+        errors: dict[str, str],
+        placeholders: dict[str, str],
+    ) -> dict[str, Any]:
+        ent_reg = er.async_get(self.hass)
+        dev_reg = dr.async_get(self.hass)
+        name = str(user_input.get(CONF_NAME) or "").strip()
+        if not name:
+            errors[CONF_NAME] = "name_required"
+        data: dict[str, Any] = {
+            CONF_NAME: name,
+            CONF_REMAINING_UNIT: user_input[CONF_REMAINING_UNIT],
+            CONF_USED_MEASURE: user_input[CONF_USED_MEASURE],
+            CONF_USED_MODE: user_input[CONF_USED_MODE],
+        }
+        entry = self._get_entry()
+        custom = (
+            entry.runtime_data.adapters.get(ADAPTER_CUSTOM)
+            if entry.state is ConfigEntryState.LOADED
+            else None
+        )
+        for key in CUSTOM_ENTITY_KEYS:
+            entity_id = user_input.get(key)
+            if not entity_id:
+                continue
+            registered = ent_reg.async_get(entity_id)
+            if registered is not None and custom is not None:
+                device = dev_reg.async_get(registered.device_id) if registered.device_id else None
+                if (other := custom.claimed_elsewhere(registered, device)) is not None:
+                    errors[key] = "entity_claimed"
+                    placeholders["adapter"] = other.name
+            # Stored by registry id, so renaming the entity keeps the slot working.
+            data[key] = registered.id if registered is not None else entity_id
+        if not any(data.get(key) for key in CUSTOM_ENTITY_KEYS):
+            errors["base"] = "no_entities"
+        if used := data.get(CONF_USED_ENTITY):
+            for other_id, other in entry.subentries.items():
+                if (
+                    other.subentry_type == SUBENTRY_CUSTOM_SLOT
+                    and (subentry is None or other_id != subentry.subentry_id)
+                    and other.data.get(CONF_USED_ENTITY) == used
+                ):
+                    errors[CONF_USED_ENTITY] = "used_in_another_slot"
+        return data

@@ -155,7 +155,8 @@ class EntityAdapter(Adapter):
         """Initialise the adapter."""
         super().__init__(hass, manager)
         self.tracked: dict[str, Tracked] = {}
-        self._by_entity_id: dict[str, Tracked] = {}
+        # Several roles may read one entity (e.g. material and colour).
+        self._by_entity_id: dict[str, list[Tracked]] = {}
         self._unsubs: list[Callable[[], None]] = []
         self._state_unsub: Callable[[], None] | None = None
         self._debouncer = Debouncer(
@@ -169,6 +170,33 @@ class EntityAdapter(Adapter):
     ) -> tuple[tuple[Any, ...], str] | None:
         """Return (group, role) for an entity this adapter follows, else None."""
         raise NotImplementedError
+
+    def wants(self, entry: er.RegistryEntry) -> bool:
+        """Return True for a registry entry this adapter looks at (by platform)."""
+        return entry.platform == self.domain
+
+    def claims(self, entry: er.RegistryEntry, device: dr.DeviceEntry | None) -> bool:
+        """Return True when this adapter reads the entity.
+
+        Other adapters ask this so that no entity is read by two adapters:
+        the adapter listed first in ADAPTER_CLASSES keeps it.
+        """
+        return (
+            entry.disabled_by is None
+            and self.wants(entry)
+            and self.classify(entry, device) is not None
+        )
+
+    def claimed_elsewhere(
+        self, entry: er.RegistryEntry, device: dr.DeviceEntry | None
+    ) -> Adapter | None:
+        """Return the earlier adapter that reads this entity, if any."""
+        for adapter in self.manager.adapters.values():
+            if adapter is self:
+                return None
+            if isinstance(adapter, EntityAdapter) and adapter.claims(entry, device):
+                return adapter
+        return None
 
     async def async_setup(self) -> None:
         """Discover entities and follow registry changes."""
@@ -202,11 +230,31 @@ class EntityAdapter(Adapter):
     @callback
     def discover(self) -> bool:
         """Rebuild the tracked entity set. Returns True when it changed."""
+        tracked = self.collect()
+        if tracked == self.tracked:
+            return False
+        self.tracked = tracked
+        by_entity_id: dict[str, list[Tracked]] = {}
+        for item in tracked.values():
+            by_entity_id.setdefault(item.entity_id, []).append(item)
+        self._by_entity_id = by_entity_id
+        if self._state_unsub:
+            self._state_unsub()
+            self._state_unsub = None
+        if self._by_entity_id:
+            self._state_unsub = async_track_state_change_event(
+                self.hass, list(self._by_entity_id), self._state_changed
+            )
+        self.on_discovered()
+        return True
+
+    def collect(self) -> dict[str, Tracked]:
+        """Return the entities to follow, keyed by a stable id."""
         ent_reg = er.async_get(self.hass)
         dev_reg = dr.async_get(self.hass)
         tracked: dict[str, Tracked] = {}
         for entry in list(ent_reg.entities.values()):
-            if entry.platform != self.domain or entry.disabled_by is not None:
+            if not self.wants(entry) or entry.disabled_by is not None:
                 continue
             device = dev_reg.async_get(entry.device_id) if entry.device_id else None
             result = self.classify(entry, device)
@@ -221,19 +269,7 @@ class EntityAdapter(Adapter):
                 device_id=entry.device_id,
                 config_entry_id=entry.config_entry_id,
             )
-        if tracked == self.tracked:
-            return False
-        self.tracked = tracked
-        self._by_entity_id = {t.entity_id: t for t in tracked.values()}
-        if self._state_unsub:
-            self._state_unsub()
-            self._state_unsub = None
-        if self._by_entity_id:
-            self._state_unsub = async_track_state_change_event(
-                self.hass, list(self._by_entity_id), self._state_changed
-            )
-        self.on_discovered()
-        return True
+        return tracked
 
     def on_discovered(self) -> None:
         """Hook after the tracked set changed (seed counters and the like)."""
@@ -242,13 +278,14 @@ class EntityAdapter(Adapter):
 
     @callback
     def _state_changed(self, event: Event[EventStateChangedData]) -> None:
-        tracked = self._by_entity_id.get(event.data["entity_id"])
-        if tracked is None:
+        readers = self._by_entity_id.get(event.data["entity_id"])
+        if not readers:
             return
-        try:
-            self.on_state_change(tracked, event.data["old_state"], event.data["new_state"])
-        except Exception:  # noqa: BLE001 - one bad state must not stop tracking
-            LOGGER.exception("ReSpool %s adapter failed on %s", self.key, tracked.entity_id)
+        for tracked in readers:
+            try:
+                self.on_state_change(tracked, event.data["old_state"], event.data["new_state"])
+            except Exception:  # noqa: BLE001 - one bad state must not stop tracking
+                LOGGER.exception("ReSpool %s adapter failed on %s", self.key, tracked.entity_id)
         self.manager.async_slots_changed()
 
     def on_state_change(

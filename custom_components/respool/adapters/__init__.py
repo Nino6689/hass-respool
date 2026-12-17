@@ -6,6 +6,7 @@ from .anycubic import AnycubicAdapter
 from .bambu import BambuAdapter
 from .base import Adapter, EntityAdapter, WriteError
 from .creality import CrealityAdapter
+from .custom import CustomSlotAdapter
 from .elegoo import ElegooAdapter
 from .manual import ManualAdapter
 from .moonraker import MoonrakerAdapter
@@ -18,6 +19,7 @@ ADAPTER_CLASSES: tuple[type[Adapter], ...] = (
     ElegooAdapter,
     PrusaLinkAdapter,
     MoonrakerAdapter,
+    CustomSlotAdapter,
     ManualAdapter,
 )
 

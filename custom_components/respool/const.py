@@ -33,6 +33,33 @@ CONF_ADAPTER_PREFIX: Final = "adapter_"
 
 DEFAULT_LOW_THRESHOLD: Final = 15
 
+# Custom slots: config subentries describing a slot of any printer.
+SUBENTRY_CUSTOM_SLOT: Final = "custom_slot"
+CONF_NAME: Final = "name"
+CONF_MATERIAL_ENTITY: Final = "material_entity"
+CONF_LOADED_ENTITY: Final = "loaded_entity"
+CONF_COLOR_ENTITY: Final = "color_entity"
+CONF_REMAINING_ENTITY: Final = "remaining_entity"
+CONF_REMAINING_UNIT: Final = "remaining_unit"
+CONF_USED_ENTITY: Final = "used_entity"
+CONF_USED_MEASURE: Final = "used_measure"
+CONF_USED_MODE: Final = "used_mode"
+CONF_PRINTING_ENTITY: Final = "printing_entity"
+REMAINING_PERCENT: Final = "percent"
+REMAINING_GRAMS: Final = "grams"
+MEASURE_MASS: Final = "mass"
+MEASURE_LENGTH: Final = "length"
+MODE_CUMULATIVE: Final = "cumulative"
+MODE_PER_PRINT: Final = "per_print"
+CUSTOM_ENTITY_KEYS: Final = (
+    CONF_MATERIAL_ENTITY,
+    CONF_LOADED_ENTITY,
+    CONF_COLOR_ENTITY,
+    CONF_REMAINING_ENTITY,
+    CONF_USED_ENTITY,
+    CONF_PRINTING_ENTITY,
+)
+
 # Adapter keys (also used in slot ids).
 ADAPTER_ANYCUBIC: Final = "anycubic"
 ADAPTER_BAMBU: Final = "bambu"
@@ -40,6 +67,7 @@ ADAPTER_CREALITY: Final = "creality"
 ADAPTER_ELEGOO: Final = "elegoo"
 ADAPTER_PRUSALINK: Final = "prusalink"
 ADAPTER_MOONRAKER: Final = "moonraker"
+ADAPTER_CUSTOM: Final = "custom"
 ADAPTER_MANUAL: Final = "manual"
 
 ADAPTER_KEYS: Final = (
@@ -49,6 +77,7 @@ ADAPTER_KEYS: Final = (
     ADAPTER_ELEGOO,
     ADAPTER_PRUSALINK,
     ADAPTER_MOONRAKER,
+    ADAPTER_CUSTOM,
     ADAPTER_MANUAL,
 )
 

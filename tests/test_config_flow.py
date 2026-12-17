@@ -89,6 +89,7 @@ async def test_options_flow(hass: HomeAssistant) -> None:
         "adapter_elegoo": True,
         "adapter_prusalink": True,
         "adapter_moonraker": True,
+        "adapter_custom": True,
         "adapter_manual": True,
     }
     with patch(VALIDATE, side_effect=SpoolmanError("down")):

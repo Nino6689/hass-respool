@@ -49,6 +49,7 @@ async def test_info(hass: HomeAssistant, hass_ws_client: WebSocketGenerator) -> 
         "elegoo": "source",
         "prusalink": "source",
         "moonraker": "source",
+        "custom": "manual",
         "manual": "manual",
     }
 
