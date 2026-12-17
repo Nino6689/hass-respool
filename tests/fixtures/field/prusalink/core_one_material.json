@@ -1,0 +1,98 @@
+{
+ "description": "Core One through core PrusaLink: one slot showing the loaded material. PrusaLink reports no filament use, so a print charges nothing; unloading shows --- and empties the slot.",
+ "source": "tests/fixtures/prusalink_core_one.json (shapes from home-assistant/core 3d2f299)",
+ "devices": [
+  {
+   "id": "printer",
+   "name": "Core One",
+   "name_by_user": null,
+   "manufacturer": null,
+   "model": "Core One",
+   "via_device_id": null
+  }
+ ],
+ "entities": [
+  {
+   "entity_id": "sensor.core_one_material",
+   "platform": "prusalink",
+   "unique_id": "01KPRUSAENTRY_printer.telemetry.material",
+   "translation_key": "material",
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.core_one_progress",
+   "platform": "prusalink",
+   "unique_id": "01KPRUSAENTRY_job.progress",
+   "translation_key": "progress",
+   "device_id": "printer",
+   "disabled_by": null
+  }
+ ],
+ "states": [
+  {
+   "entity_id": "sensor.core_one_material",
+   "state": "PETG",
+   "attributes": {}
+  },
+  {
+   "entity_id": "sensor.core_one_progress",
+   "state": "0",
+   "attributes": {
+    "unit_of_measurement": "%"
+   }
+  }
+ ],
+ "ops": [
+  {
+   "type": "upsert",
+   "spool": {
+    "id": "6f1c1d1e-6b1a-5a4c-9c55-2a1d3f4e5a6b",
+    "name": "Blue PLA",
+    "brand": "Anycubic",
+    "material": "PETG",
+    "color_hex": "#2196F3",
+    "full_g": 1000,
+    "empty_spool_g": 180,
+    "tag_uids": [],
+    "tag_format": "none",
+    "aliases": {}
+   }
+  },
+  {
+   "type": "assign",
+   "id": "6f1c1d1e-6b1a-5a4c-9c55-2a1d3f4e5a6b",
+   "slot_id": "prusalink:{device:printer}:tool:0:0"
+  }
+ ],
+ "steps": [
+  {
+   "states": [
+    {
+     "entity_id": "sensor.core_one_progress",
+     "state": "100"
+    }
+   ]
+  },
+  {
+   "states": [
+    {
+     "entity_id": "sensor.core_one_material",
+     "state": "---"
+    }
+   ]
+  }
+ ],
+ "expect": {
+  "slot_count": 1,
+  "slots": [
+   {
+    "slot_id": "prusalink:{device:printer}:tool:0:0",
+    "loaded": false,
+    "material": null,
+    "spool_id": null
+   }
+  ],
+  "charges": []
+ }
+}

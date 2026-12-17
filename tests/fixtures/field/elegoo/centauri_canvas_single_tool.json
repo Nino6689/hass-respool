@@ -1,0 +1,355 @@
+{
+ "description": "Centauri Carbon with a Canvas. A one-tool print fed from tray 3 reports 15.25 g on A1 after it completes; it is charged to the spool in tray 3 once the per-slot sensors settle.",
+ "source": "tests/fixtures/elegoo_cc.json (shapes from danielcherubini/elegoo-homeassistant 88847ec)",
+ "devices": [
+  {
+   "id": "printer",
+   "name": "Centauri Carbon",
+   "name_by_user": null,
+   "manufacturer": null,
+   "model": "Centauri Carbon",
+   "via_device_id": null
+  }
+ ],
+ "entities": [
+  {
+   "entity_id": "sensor.centauri_carbon_a1_grams",
+   "platform": "elegoo_printer",
+   "unique_id": "MAINBOARD0001_a1_grams",
+   "translation_key": null,
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.centauri_carbon_a1_attributes",
+   "platform": "elegoo_printer",
+   "unique_id": "MAINBOARD0001_a1_attributes",
+   "translation_key": null,
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.centauri_carbon_a1_color",
+   "platform": "elegoo_printer",
+   "unique_id": "MAINBOARD0001_a1_color",
+   "translation_key": null,
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.centauri_carbon_a2_grams",
+   "platform": "elegoo_printer",
+   "unique_id": "MAINBOARD0001_a2_grams",
+   "translation_key": null,
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.centauri_carbon_a2_attributes",
+   "platform": "elegoo_printer",
+   "unique_id": "MAINBOARD0001_a2_attributes",
+   "translation_key": null,
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.centauri_carbon_a2_color",
+   "platform": "elegoo_printer",
+   "unique_id": "MAINBOARD0001_a2_color",
+   "translation_key": null,
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.centauri_carbon_a3_grams",
+   "platform": "elegoo_printer",
+   "unique_id": "MAINBOARD0001_a3_grams",
+   "translation_key": null,
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.centauri_carbon_a3_attributes",
+   "platform": "elegoo_printer",
+   "unique_id": "MAINBOARD0001_a3_attributes",
+   "translation_key": null,
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.centauri_carbon_a3_color",
+   "platform": "elegoo_printer",
+   "unique_id": "MAINBOARD0001_a3_color",
+   "translation_key": null,
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.centauri_carbon_a4_grams",
+   "platform": "elegoo_printer",
+   "unique_id": "MAINBOARD0001_a4_grams",
+   "translation_key": null,
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.centauri_carbon_a4_attributes",
+   "platform": "elegoo_printer",
+   "unique_id": "MAINBOARD0001_a4_attributes",
+   "translation_key": null,
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.centauri_carbon_a4_color",
+   "platform": "elegoo_printer",
+   "unique_id": "MAINBOARD0001_a4_color",
+   "translation_key": null,
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.centauri_carbon_active_tray_id",
+   "platform": "elegoo_printer",
+   "unique_id": "MAINBOARD0001_active_tray_id",
+   "translation_key": null,
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.centauri_carbon_print_status",
+   "platform": "elegoo_printer",
+   "unique_id": "MAINBOARD0001_print_status",
+   "translation_key": "print_status",
+   "device_id": "printer",
+   "disabled_by": null
+  }
+ ],
+ "states": [
+  {
+   "entity_id": "sensor.centauri_carbon_a1_grams",
+   "state": "unknown",
+   "attributes": {
+    "unit_of_measurement": "g",
+    "print_result": null,
+    "usage": null
+   }
+  },
+  {
+   "entity_id": "sensor.centauri_carbon_a1_attributes",
+   "state": "PLA",
+   "attributes": {
+    "brand": "ELEGOO",
+    "source": "canvas",
+    "diameter": 1.75,
+    "nozzle_temp_range": "190-230°C",
+    "bed_temp_range": null,
+    "enabled": true
+   }
+  },
+  {
+   "entity_id": "sensor.centauri_carbon_a1_color",
+   "state": "#FF0000",
+   "attributes": {}
+  },
+  {
+   "entity_id": "sensor.centauri_carbon_a2_grams",
+   "state": "unknown",
+   "attributes": {
+    "unit_of_measurement": "g",
+    "print_result": null,
+    "usage": null
+   }
+  },
+  {
+   "entity_id": "sensor.centauri_carbon_a2_attributes",
+   "state": "PETG",
+   "attributes": {
+    "brand": "ELEGOO",
+    "source": "canvas",
+    "diameter": 1.75,
+    "nozzle_temp_range": "190-230°C",
+    "bed_temp_range": null,
+    "enabled": true
+   }
+  },
+  {
+   "entity_id": "sensor.centauri_carbon_a2_color",
+   "state": "#00FF00",
+   "attributes": {}
+  },
+  {
+   "entity_id": "sensor.centauri_carbon_a3_grams",
+   "state": "unknown",
+   "attributes": {
+    "unit_of_measurement": "g",
+    "print_result": null,
+    "usage": null
+   }
+  },
+  {
+   "entity_id": "sensor.centauri_carbon_a3_attributes",
+   "state": "PLA",
+   "attributes": {
+    "brand": "ELEGOO",
+    "source": "canvas",
+    "diameter": 1.75,
+    "nozzle_temp_range": "190-230°C",
+    "bed_temp_range": null,
+    "enabled": true
+   }
+  },
+  {
+   "entity_id": "sensor.centauri_carbon_a3_color",
+   "state": "#0000FF",
+   "attributes": {}
+  },
+  {
+   "entity_id": "sensor.centauri_carbon_a4_grams",
+   "state": "unknown",
+   "attributes": {
+    "unit_of_measurement": "g",
+    "print_result": null,
+    "usage": null
+   }
+  },
+  {
+   "entity_id": "sensor.centauri_carbon_a4_attributes",
+   "state": "PLA",
+   "attributes": {
+    "brand": "ELEGOO",
+    "source": "canvas",
+    "diameter": 1.75,
+    "nozzle_temp_range": "190-230°C",
+    "bed_temp_range": null,
+    "enabled": false
+   }
+  },
+  {
+   "entity_id": "sensor.centauri_carbon_a4_color",
+   "state": "#FFFFFF",
+   "attributes": {}
+  },
+  {
+   "entity_id": "sensor.centauri_carbon_active_tray_id",
+   "state": "unknown",
+   "attributes": {}
+  },
+  {
+   "entity_id": "sensor.centauri_carbon_print_status",
+   "state": "idle",
+   "attributes": {}
+  }
+ ],
+ "ops": [
+  {
+   "type": "upsert",
+   "spool": {
+    "id": "6f1c1d1e-6b1a-5a4c-9c55-2a1d3f4e5a6b",
+    "name": "Blue PLA",
+    "brand": "Anycubic",
+    "material": "PLA",
+    "color_hex": "#2196F3",
+    "full_g": 1000,
+    "empty_spool_g": 180,
+    "tag_uids": [],
+    "tag_format": "none",
+    "aliases": {}
+   }
+  },
+  {
+   "type": "assign",
+   "id": "6f1c1d1e-6b1a-5a4c-9c55-2a1d3f4e5a6b",
+   "slot_id": "elegoo:{device:printer}:canvas:0:2"
+  }
+ ],
+ "steps": [
+  {
+   "states": [
+    {
+     "entity_id": "sensor.centauri_carbon_print_status",
+     "state": "printing"
+    }
+   ]
+  },
+  {
+   "states": [
+    {
+     "entity_id": "sensor.centauri_carbon_active_tray_id",
+     "state": "02"
+    }
+   ]
+  },
+  {
+   "states": [
+    {
+     "entity_id": "sensor.centauri_carbon_print_status",
+     "state": "complete"
+    }
+   ]
+  },
+  {
+   "states": [
+    {
+     "entity_id": "sensor.centauri_carbon_a1_grams",
+     "state": "15.25",
+     "attributes": {
+      "unit_of_measurement": "g",
+      "task_id": "task-1",
+      "print_result": "complete",
+      "usage": "whole_print"
+     }
+    },
+    {
+     "entity_id": "sensor.centauri_carbon_a2_grams",
+     "state": "unknown",
+     "attributes": {
+      "unit_of_measurement": "g",
+      "task_id": "task-1",
+      "print_result": "complete",
+      "usage": null
+     }
+    },
+    {
+     "entity_id": "sensor.centauri_carbon_a3_grams",
+     "state": "unknown",
+     "attributes": {
+      "unit_of_measurement": "g",
+      "task_id": "task-1",
+      "print_result": "complete",
+      "usage": null
+     }
+    },
+    {
+     "entity_id": "sensor.centauri_carbon_a4_grams",
+     "state": "unknown",
+     "attributes": {
+      "unit_of_measurement": "g",
+      "task_id": "task-1",
+      "print_result": "complete",
+      "usage": null
+     }
+    }
+   ],
+   "advance": 5
+  }
+ ],
+ "expect": {
+  "slot_count": 4,
+  "slots": [
+   {
+    "slot_id": "elegoo:{device:printer}:canvas:0:2",
+    "spool_id": "6f1c1d1e-6b1a-5a4c-9c55-2a1d3f4e5a6b",
+    "label": "Canvas · Slot 3"
+   }
+  ],
+  "charges": [
+   {
+    "id": "6f1c1d1e-6b1a-5a4c-9c55-2a1d3f4e5a6b",
+    "grams": 15.25,
+    "source": "elegoo",
+    "slot_id": "elegoo:{device:printer}:canvas:0:2"
+   }
+  ]
+ }
+}

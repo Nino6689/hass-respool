@@ -9,11 +9,15 @@ from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers import device_registry as dr, issue_registry as ir
+from homeassistant.helpers import (
+    device_registry as dr,
+    entity_registry as er,
+    issue_registry as ir,
+)
 from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 
-from .adapters import ADAPTER_CLASSES, Adapter, WriteError
+from .adapters import ADAPTER_CLASSES, Adapter, EntityAdapter, WriteError
 from .adapters.common import mm_to_grams
 from .const import (
     ADAPTER_MANUAL,
@@ -521,6 +525,81 @@ class RespoolManager:
             "op_log_size": self.registry.op_count,
             "subscribers": len(subscribers(self.hass)),
         }
+
+    def printer_snapshot(self) -> dict[str, Any]:
+        """Return the devices, registry entries and states the adapters read.
+
+        This is what a field report needs to replay a printer through its
+        adapter (docs/FIELD_REPORTS.md): every entity of a printer integration
+        ReSpool knows, every entity carrying the slot contract attribute and
+        every entity an adapter follows, with their devices.
+        """
+        ent_reg = er.async_get(self.hass)
+        dev_reg = dr.async_get(self.hass)
+        platforms = {cls.domain for cls in ADAPTER_CLASSES if cls.domain}
+        followed = {
+            tracked.entity_id
+            for adapter in self.adapters.values()
+            if isinstance(adapter, EntityAdapter)
+            for tracked in adapter.tracked.values()
+        }
+        entities: list[dict[str, Any]] = []
+        entity_ids: set[str] = set()
+        device_ids: set[str] = set()
+        for entry in sorted(ent_reg.entities.values(), key=lambda e: e.entity_id):
+            state = self.hass.states.get(entry.entity_id)
+            if not (
+                entry.platform in platforms
+                or entry.entity_id in followed
+                or (state is not None and "respool_slot_contract" in state.attributes)
+            ):
+                continue
+            entity_ids.add(entry.entity_id)
+            if entry.device_id:
+                device_ids.add(entry.device_id)
+            entities.append(
+                {
+                    "entity_id": entry.entity_id,
+                    "platform": entry.platform,
+                    "unique_id": entry.unique_id,
+                    "translation_key": entry.translation_key,
+                    "device_id": entry.device_id,
+                    "disabled_by": entry.disabled_by.value if entry.disabled_by else None,
+                }
+            )
+        devices: dict[str, dict[str, Any]] = {}
+        pending = list(device_ids)
+        while pending:
+            device = dev_reg.async_get(pending.pop())
+            if device is None or device.id in devices:
+                continue
+            devices[device.id] = {
+                "id": device.id,
+                "name": device.name,
+                "name_by_user": device.name_by_user,
+                "manufacturer": device.manufacturer,
+                "model": device.model,
+                "via_device_id": device.via_device_id,
+            }
+            if device.via_device_id:
+                pending.append(device.via_device_id)
+        states = []
+        for entity_id in sorted(entity_ids | followed):
+            if (state := self.hass.states.get(entity_id)) is not None:
+                states.append(
+                    {
+                        "entity_id": entity_id,
+                        "state": state.state,
+                        "attributes": dict(state.attributes),
+                    }
+                )
+        # Parents first, so a replay can create them in order.
+        ordered: list[dict[str, Any]] = []
+        while devices:
+            ready = [d for d in devices.values() if d["via_device_id"] not in devices]
+            for device in sorted(ready, key=lambda d: d["id"]):
+                ordered.append(devices.pop(device["id"]))
+        return {"devices": ordered, "entities": entities, "states": states}
 
     # ------------------------------------------------------------ manual slots
 

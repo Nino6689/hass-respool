@@ -1,0 +1,512 @@
+{
+ "description": "K2 Plus with one CFS and the external holder. The user assigns a PLA spool to CFS 1 slot 1, the active slot; used_material_length goes from 0 to 100 cm, charged as grams with the spool's diameter and density.",
+ "source": "tests/fixtures/creality_k2.json (shapes from 3dg1luk43/ha_creality_ws v0.9.10)",
+ "devices": [
+  {
+   "id": "printer",
+   "name": "K2 Plus",
+   "name_by_user": null,
+   "manufacturer": null,
+   "model": "K2 Plus",
+   "via_device_id": null
+  }
+ ],
+ "entities": [
+  {
+   "entity_id": "sensor.k2_plus_cfs_box_1_slot_1_filament",
+   "platform": "ha_creality_ws",
+   "unique_id": "192.0.2.10-cfs_box_1_slot_0_filament",
+   "translation_key": "cfs_slot_filament",
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.k2_plus_cfs_box_1_slot_1_color",
+   "platform": "ha_creality_ws",
+   "unique_id": "192.0.2.10-cfs_box_1_slot_0_color",
+   "translation_key": "cfs_slot_color",
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.k2_plus_cfs_box_1_slot_1_percent",
+   "platform": "ha_creality_ws",
+   "unique_id": "192.0.2.10-cfs_box_1_slot_0_percent",
+   "translation_key": "cfs_slot_percent",
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.k2_plus_cfs_box_1_slot_2_filament",
+   "platform": "ha_creality_ws",
+   "unique_id": "192.0.2.10-cfs_box_1_slot_1_filament",
+   "translation_key": "cfs_slot_filament",
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.k2_plus_cfs_box_1_slot_2_color",
+   "platform": "ha_creality_ws",
+   "unique_id": "192.0.2.10-cfs_box_1_slot_1_color",
+   "translation_key": "cfs_slot_color",
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.k2_plus_cfs_box_1_slot_2_percent",
+   "platform": "ha_creality_ws",
+   "unique_id": "192.0.2.10-cfs_box_1_slot_1_percent",
+   "translation_key": "cfs_slot_percent",
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.k2_plus_cfs_box_1_slot_3_filament",
+   "platform": "ha_creality_ws",
+   "unique_id": "192.0.2.10-cfs_box_1_slot_2_filament",
+   "translation_key": "cfs_slot_filament",
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.k2_plus_cfs_box_1_slot_3_color",
+   "platform": "ha_creality_ws",
+   "unique_id": "192.0.2.10-cfs_box_1_slot_2_color",
+   "translation_key": "cfs_slot_color",
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.k2_plus_cfs_box_1_slot_3_percent",
+   "platform": "ha_creality_ws",
+   "unique_id": "192.0.2.10-cfs_box_1_slot_2_percent",
+   "translation_key": "cfs_slot_percent",
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.k2_plus_cfs_box_1_slot_4_filament",
+   "platform": "ha_creality_ws",
+   "unique_id": "192.0.2.10-cfs_box_1_slot_3_filament",
+   "translation_key": "cfs_slot_filament",
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.k2_plus_cfs_box_1_slot_4_color",
+   "platform": "ha_creality_ws",
+   "unique_id": "192.0.2.10-cfs_box_1_slot_3_color",
+   "translation_key": "cfs_slot_color",
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.k2_plus_cfs_box_1_slot_4_percent",
+   "platform": "ha_creality_ws",
+   "unique_id": "192.0.2.10-cfs_box_1_slot_3_percent",
+   "translation_key": "cfs_slot_percent",
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.k2_plus_external_filament",
+   "platform": "ha_creality_ws",
+   "unique_id": "192.0.2.10-cfs_external_filament",
+   "translation_key": "cfs_ext_filament",
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.k2_plus_external_color",
+   "platform": "ha_creality_ws",
+   "unique_id": "192.0.2.10-cfs_external_color",
+   "translation_key": "cfs_ext_color",
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.k2_plus_external_percent",
+   "platform": "ha_creality_ws",
+   "unique_id": "192.0.2.10-cfs_external_percent",
+   "translation_key": "cfs_ext_percent",
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.k2_plus_used_material_length",
+   "platform": "ha_creality_ws",
+   "unique_id": "192.0.2.10-used_material_length",
+   "translation_key": "used_material_length",
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.k2_plus_active_filament_slot",
+   "platform": "ha_creality_ws",
+   "unique_id": "192.0.2.10-active_filament_slot",
+   "translation_key": "active_filament_slot",
+   "device_id": "printer",
+   "disabled_by": null
+  }
+ ],
+ "states": [
+  {
+   "entity_id": "sensor.k2_plus_cfs_box_1_slot_1_filament",
+   "state": "Creality Hyper PLA",
+   "attributes": {
+    "vendor": "Creality",
+    "type": "PLA",
+    "name": "Hyper PLA",
+    "color_hex": "#ffffff",
+    "color_hex_raw": "#0ffffff",
+    "rfid": "101001",
+    "spool_key": "101001_ffffff",
+    "state": 1,
+    "selected": 1,
+    "box_id": 1,
+    "slot_id": 0,
+    "min_temp": 190.0,
+    "max_temp": 230.0,
+    "pressure": 0.04
+   }
+  },
+  {
+   "entity_id": "sensor.k2_plus_cfs_box_1_slot_1_color",
+   "state": "#ffffff",
+   "attributes": {
+    "vendor": "Creality",
+    "type": "PLA",
+    "name": "Hyper PLA",
+    "color_hex": "#ffffff",
+    "color_hex_raw": "#0ffffff",
+    "rfid": "101001",
+    "spool_key": "101001_ffffff",
+    "state": 1,
+    "selected": 1,
+    "box_id": 1,
+    "slot_id": 0,
+    "min_temp": 190.0,
+    "max_temp": 230.0,
+    "pressure": 0.04
+   }
+  },
+  {
+   "entity_id": "sensor.k2_plus_cfs_box_1_slot_1_percent",
+   "state": "80",
+   "attributes": {
+    "vendor": "Creality",
+    "type": "PLA",
+    "name": "Hyper PLA",
+    "color_hex": "#ffffff",
+    "color_hex_raw": "#0ffffff",
+    "rfid": "101001",
+    "spool_key": "101001_ffffff",
+    "state": 1,
+    "selected": 1,
+    "box_id": 1,
+    "slot_id": 0,
+    "min_temp": 190.0,
+    "max_temp": 230.0,
+    "pressure": 0.04
+   }
+  },
+  {
+   "entity_id": "sensor.k2_plus_cfs_box_1_slot_2_filament",
+   "state": "Creality Hyper PETG",
+   "attributes": {
+    "vendor": "Creality",
+    "type": "PETG",
+    "name": "Hyper PETG",
+    "color_hex": "#2e7d32",
+    "color_hex_raw": "#02e7d32",
+    "rfid": "101001",
+    "spool_key": "101001_2e7d32",
+    "state": 1,
+    "selected": 0,
+    "box_id": 1,
+    "slot_id": 1,
+    "min_temp": 190.0,
+    "max_temp": 230.0,
+    "pressure": 0.04
+   }
+  },
+  {
+   "entity_id": "sensor.k2_plus_cfs_box_1_slot_2_color",
+   "state": "#2e7d32",
+   "attributes": {
+    "vendor": "Creality",
+    "type": "PETG",
+    "name": "Hyper PETG",
+    "color_hex": "#2e7d32",
+    "color_hex_raw": "#02e7d32",
+    "rfid": "101001",
+    "spool_key": "101001_2e7d32",
+    "state": 1,
+    "selected": 0,
+    "box_id": 1,
+    "slot_id": 1,
+    "min_temp": 190.0,
+    "max_temp": 230.0,
+    "pressure": 0.04
+   }
+  },
+  {
+   "entity_id": "sensor.k2_plus_cfs_box_1_slot_2_percent",
+   "state": "55",
+   "attributes": {
+    "vendor": "Creality",
+    "type": "PETG",
+    "name": "Hyper PETG",
+    "color_hex": "#2e7d32",
+    "color_hex_raw": "#02e7d32",
+    "rfid": "101001",
+    "spool_key": "101001_2e7d32",
+    "state": 1,
+    "selected": 0,
+    "box_id": 1,
+    "slot_id": 1,
+    "min_temp": 190.0,
+    "max_temp": 230.0,
+    "pressure": 0.04
+   }
+  },
+  {
+   "entity_id": "sensor.k2_plus_cfs_box_1_slot_3_filament",
+   "state": "Creality Hyper PLA",
+   "attributes": {
+    "vendor": "Creality",
+    "type": "PLA",
+    "name": "Hyper PLA",
+    "color_hex": "#000000",
+    "color_hex_raw": "#0000000",
+    "rfid": "101001",
+    "spool_key": "101001_000000",
+    "state": 1,
+    "selected": 0,
+    "box_id": 1,
+    "slot_id": 2,
+    "min_temp": 190.0,
+    "max_temp": 230.0,
+    "pressure": 0.04
+   }
+  },
+  {
+   "entity_id": "sensor.k2_plus_cfs_box_1_slot_3_color",
+   "state": "#000000",
+   "attributes": {
+    "vendor": "Creality",
+    "type": "PLA",
+    "name": "Hyper PLA",
+    "color_hex": "#000000",
+    "color_hex_raw": "#0000000",
+    "rfid": "101001",
+    "spool_key": "101001_000000",
+    "state": 1,
+    "selected": 0,
+    "box_id": 1,
+    "slot_id": 2,
+    "min_temp": 190.0,
+    "max_temp": 230.0,
+    "pressure": 0.04
+   }
+  },
+  {
+   "entity_id": "sensor.k2_plus_cfs_box_1_slot_3_percent",
+   "state": "30",
+   "attributes": {
+    "vendor": "Creality",
+    "type": "PLA",
+    "name": "Hyper PLA",
+    "color_hex": "#000000",
+    "color_hex_raw": "#0000000",
+    "rfid": "101001",
+    "spool_key": "101001_000000",
+    "state": 1,
+    "selected": 0,
+    "box_id": 1,
+    "slot_id": 2,
+    "min_temp": 190.0,
+    "max_temp": 230.0,
+    "pressure": 0.04
+   }
+  },
+  {
+   "entity_id": "sensor.k2_plus_cfs_box_1_slot_4_filament",
+   "state": "unknown",
+   "attributes": {
+    "vendor": null,
+    "type": null,
+    "name": null,
+    "color_hex": null,
+    "color_hex_raw": null,
+    "rfid": null,
+    "spool_key": null,
+    "state": 0,
+    "selected": 0,
+    "box_id": 1,
+    "slot_id": 3,
+    "min_temp": null,
+    "max_temp": null,
+    "pressure": null
+   }
+  },
+  {
+   "entity_id": "sensor.k2_plus_cfs_box_1_slot_4_color",
+   "state": "unknown",
+   "attributes": {
+    "vendor": null,
+    "type": null,
+    "name": null,
+    "color_hex": null,
+    "color_hex_raw": null,
+    "rfid": null,
+    "spool_key": null,
+    "state": 0,
+    "selected": 0,
+    "box_id": 1,
+    "slot_id": 3,
+    "min_temp": null,
+    "max_temp": null,
+    "pressure": null
+   }
+  },
+  {
+   "entity_id": "sensor.k2_plus_cfs_box_1_slot_4_percent",
+   "state": "0",
+   "attributes": {
+    "vendor": null,
+    "type": null,
+    "name": null,
+    "color_hex": null,
+    "color_hex_raw": null,
+    "rfid": null,
+    "spool_key": null,
+    "state": 0,
+    "selected": 0,
+    "box_id": 1,
+    "slot_id": 3,
+    "min_temp": null,
+    "max_temp": null,
+    "pressure": null
+   }
+  },
+  {
+   "entity_id": "sensor.k2_plus_external_filament",
+   "state": "Generic TPU",
+   "attributes": {
+    "vendor": "Generic",
+    "type": "TPU",
+    "name": "TPU",
+    "color_hex": "#ff0000",
+    "rfid": null,
+    "spool_key": "generic_tpu_ff0000",
+    "state": 1,
+    "selected": 0,
+    "box_id": 0,
+    "slot_id": 0,
+    "min_temp": null,
+    "max_temp": null
+   }
+  },
+  {
+   "entity_id": "sensor.k2_plus_external_color",
+   "state": "#ff0000",
+   "attributes": {
+    "vendor": "Generic",
+    "type": "TPU",
+    "name": "TPU",
+    "color_hex": "#ff0000",
+    "rfid": null,
+    "spool_key": "generic_tpu_ff0000",
+    "state": 1,
+    "selected": 0,
+    "box_id": 0,
+    "slot_id": 0,
+    "min_temp": null,
+    "max_temp": null
+   }
+  },
+  {
+   "entity_id": "sensor.k2_plus_external_percent",
+   "state": "0",
+   "attributes": {
+    "vendor": "Generic",
+    "type": "TPU",
+    "name": "TPU",
+    "color_hex": "#ff0000",
+    "rfid": null,
+    "spool_key": "generic_tpu_ff0000",
+    "state": 1,
+    "selected": 0,
+    "box_id": 0,
+    "slot_id": 0,
+    "min_temp": null,
+    "max_temp": null
+   }
+  },
+  {
+   "entity_id": "sensor.k2_plus_used_material_length",
+   "state": "0.0",
+   "attributes": {
+    "unit_of_measurement": "cm"
+   }
+  },
+  {
+   "entity_id": "sensor.k2_plus_active_filament_slot",
+   "state": "box_1_slot_1",
+   "attributes": {}
+  }
+ ],
+ "ops": [
+  {
+   "type": "upsert",
+   "spool": {
+    "id": "6f1c1d1e-6b1a-5a4c-9c55-2a1d3f4e5a6b",
+    "name": "Blue PLA",
+    "brand": "Anycubic",
+    "material": "PLA",
+    "color_hex": "#2196F3",
+    "full_g": 1000,
+    "empty_spool_g": 180,
+    "tag_uids": [],
+    "tag_format": "none",
+    "aliases": {}
+   }
+  },
+  {
+   "type": "assign",
+   "id": "6f1c1d1e-6b1a-5a4c-9c55-2a1d3f4e5a6b",
+   "slot_id": "creality:{device:printer}:cfs:1:0"
+  }
+ ],
+ "steps": [
+  {
+   "states": [
+    {
+     "entity_id": "sensor.k2_plus_used_material_length",
+     "state": "100.0"
+    }
+   ]
+  }
+ ],
+ "expect": {
+  "slot_count": 5,
+  "slots": [
+   {
+    "slot_id": "creality:{device:printer}:cfs:1:0",
+    "spool_id": "6f1c1d1e-6b1a-5a4c-9c55-2a1d3f4e5a6b",
+    "loaded": true,
+    "material": "PLA",
+    "printer_key": {}
+   }
+  ],
+  "charges": [
+   {
+    "id": "6f1c1d1e-6b1a-5a4c-9c55-2a1d3f4e5a6b",
+    "grams": 2.983,
+    "source": "creality",
+    "slot_id": "creality:{device:printer}:cfs:1:0"
+   }
+  ]
+ }
+}

@@ -1,0 +1,62 @@
+{
+ "description": "A manual slot for a printer Home Assistant can't see. Usage comes from the consume operation only.",
+ "source": "synthetic",
+ "manual_slots": {
+  "bench": {
+   "name": "Bench",
+   "printer": "Ender 3"
+  }
+ },
+ "devices": [],
+ "entities": [],
+ "states": [],
+ "ops": [
+  {
+   "type": "upsert",
+   "spool": {
+    "id": "6f1c1d1e-6b1a-5a4c-9c55-2a1d3f4e5a6b",
+    "name": "Blue PLA",
+    "brand": "Anycubic",
+    "material": "PLA",
+    "color_hex": "#2196F3",
+    "full_g": 1000,
+    "empty_spool_g": 180,
+    "tag_uids": [],
+    "tag_format": "none",
+    "aliases": {}
+   }
+  },
+  {
+   "type": "assign",
+   "id": "6f1c1d1e-6b1a-5a4c-9c55-2a1d3f4e5a6b",
+   "slot_id": "manual:bench:manual:0:0"
+  },
+  {
+   "type": "consume",
+   "id": "6f1c1d1e-6b1a-5a4c-9c55-2a1d3f4e5a6b",
+   "grams": 20,
+   "source": "app"
+  }
+ ],
+ "steps": [],
+ "expect": {
+  "slot_count": 1,
+  "slots": [
+   {
+    "slot_id": "manual:bench:manual:0:0",
+    "loaded": true,
+    "spool_id": "6f1c1d1e-6b1a-5a4c-9c55-2a1d3f4e5a6b",
+    "printer": "Ender 3",
+    "label": "Bench"
+   }
+  ],
+  "charges": [
+   {
+    "id": "6f1c1d1e-6b1a-5a4c-9c55-2a1d3f4e5a6b",
+    "grams": 20.0,
+    "source": "app",
+    "slot_id": "manual:bench:manual:0:0"
+   }
+  ]
+ }
+}

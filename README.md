@@ -89,6 +89,11 @@ Upstream gaps worth knowing about:
 Each adapter's source file cites the upstream file and commit it was built
 from.
 
+**Tried an adapter on a real printer?** Please send a field report: ReSpool's
+diagnostics from before and after a print, and what the printer says it used.
+[docs/FIELD_REPORTS.md](docs/FIELD_REPORTS.md) says exactly what to send, and
+how each report becomes a test that replays it.
+
 ## Install
 
 ReSpool needs Home Assistant 2026.10 or newer.

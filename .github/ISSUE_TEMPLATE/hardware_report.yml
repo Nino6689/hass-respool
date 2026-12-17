@@ -47,8 +47,18 @@ body:
       description: Material, colour, brand and temperatures as the printer displayed them. A photo of the printer screen helps a lot.
     validations:
       required: true
+  - type: input
+    id: integration
+    attributes:
+      label: Printer integration and version (Home Assistant adapter tests)
+      placeholder: "e.g. Moonraker 1.15.1, ha-bambulab 3.0.1, Anycubic Cloud & LAN 3.0.0"
   - type: textarea
     id: ha
     attributes:
       label: Home Assistant (optional)
-      description: Did the slot show up in ReSpool, and did a print's usage reach the right spool? Diagnostics from the ReSpool integration are welcome (tag UIDs are removed).
+      description: >-
+        Did the slot show up in ReSpool, and did a print's usage reach the right spool?
+        What did the printer or slicer say the print used? Please attach ReSpool's
+        diagnostics from before and after the print (and during it, if you can), as
+        described in https://github.com/Nino6689/hass-respool/blob/main/docs/FIELD_REPORTS.md
+        so the report can become a test. Tag UIDs are removed from diagnostics.

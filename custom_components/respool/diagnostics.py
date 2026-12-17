@@ -38,6 +38,8 @@ async def async_get_config_entry_diagnostics(
             "spools": manager.registry.records(include_archived=True),
             "slots": manager.public_slots(),
             "manual_slots": len(manager.registry.manual_slots),
+            # What a field report replays (docs/FIELD_REPORTS.md).
+            "printer_integrations": manager.printer_snapshot(),
             "todo_items": len(manager.registry.todo),
         },
         TO_REDACT,

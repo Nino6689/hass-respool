@@ -1,0 +1,200 @@
+{
+ "description": "Voron 2.4 through the Moonraker integration. The user assigns a PLA spool to the printer's active spool; a print uses 3.2 m (the last figure arriving just after the state turns complete), charged once the print settles.",
+ "source": "tests/fixtures/moonraker_voron.json (shapes from marcolivierarsenault/moonraker-home-assistant 1.15.1, e20ac3a1)",
+ "devices": [
+  {
+   "id": "printer",
+   "name": "Voron 2.4",
+   "name_by_user": null,
+   "manufacturer": null,
+   "model": "moonraker",
+   "via_device_id": null
+  }
+ ],
+ "entities": [
+  {
+   "entity_id": "sensor.voron_2_4_current_print_state",
+   "platform": "moonraker",
+   "unique_id": "01JMOONRAKER0000000000000_print_state",
+   "translation_key": null,
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.voron_2_4_filament_used",
+   "platform": "moonraker",
+   "unique_id": "01JMOONRAKER0000000000000_filament_used",
+   "translation_key": null,
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.voron_2_4_totals_filament_used",
+   "platform": "moonraker",
+   "unique_id": "01JMOONRAKER0000000000000_total_filament_used",
+   "translation_key": null,
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.voron_2_4_progress",
+   "platform": "moonraker",
+   "unique_id": "01JMOONRAKER0000000000000_progress",
+   "translation_key": null,
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.voron_2_4_spool_id",
+   "platform": "moonraker",
+   "unique_id": "01JMOONRAKER0000000000000_spool_id",
+   "translation_key": null,
+   "device_id": "printer",
+   "disabled_by": null
+  }
+ ],
+ "states": [
+  {
+   "entity_id": "sensor.voron_2_4_current_print_state",
+   "state": "standby",
+   "attributes": {
+    "device_class": "enum",
+    "options": [
+     "standby",
+     "printing",
+     "paused",
+     "complete",
+     "cancelled",
+     "error"
+    ],
+    "friendly_name": "Voron 2.4 Current Print State"
+   }
+  },
+  {
+   "entity_id": "sensor.voron_2_4_filament_used",
+   "state": "0.0",
+   "attributes": {
+    "unit_of_measurement": "m",
+    "icon": "mdi:tape-measure",
+    "friendly_name": "Voron 2.4 Filament Used"
+   }
+  },
+  {
+   "entity_id": "sensor.voron_2_4_totals_filament_used",
+   "state": "1234.56",
+   "attributes": {
+    "unit_of_measurement": "m",
+    "state_class": "total_increasing",
+    "icon": "mdi:clock-outline",
+    "friendly_name": "Voron 2.4 Totals Filament Used"
+   }
+  },
+  {
+   "entity_id": "sensor.voron_2_4_progress",
+   "state": "0.0",
+   "attributes": {
+    "unit_of_measurement": "%",
+    "icon": "mdi:percent",
+    "friendly_name": "Voron 2.4 Progress"
+   }
+  },
+  {
+   "entity_id": "sensor.voron_2_4_spool_id",
+   "state": "unknown",
+   "attributes": {
+    "friendly_name": "Voron 2.4 Spool ID"
+   }
+  }
+ ],
+ "ops": [
+  {
+   "type": "upsert",
+   "spool": {
+    "id": "6f1c1d1e-6b1a-5a4c-9c55-2a1d3f4e5a6b",
+    "name": "Blue PLA",
+    "brand": "Anycubic",
+    "material": "PLA",
+    "color_hex": "#2196F3",
+    "full_g": 1000,
+    "empty_spool_g": 180,
+    "tag_uids": [],
+    "tag_format": "none",
+    "aliases": {}
+   }
+  },
+  {
+   "type": "assign",
+   "id": "6f1c1d1e-6b1a-5a4c-9c55-2a1d3f4e5a6b",
+   "slot_id": "moonraker:{device:printer}:active:0:0"
+  }
+ ],
+ "steps": [
+  {
+   "states": [
+    {
+     "entity_id": "sensor.voron_2_4_current_print_state",
+     "state": "printing"
+    }
+   ]
+  },
+  {
+   "states": [
+    {
+     "entity_id": "sensor.voron_2_4_filament_used",
+     "state": "1.5"
+    }
+   ]
+  },
+  {
+   "states": [
+    {
+     "entity_id": "sensor.voron_2_4_current_print_state",
+     "state": "complete"
+    }
+   ]
+  },
+  {
+   "states": [
+    {
+     "entity_id": "sensor.voron_2_4_filament_used",
+     "state": "3.2"
+    }
+   ],
+   "advance": 6
+  },
+  {
+   "states": [
+    {
+     "entity_id": "sensor.voron_2_4_current_print_state",
+     "state": "standby"
+    },
+    {
+     "entity_id": "sensor.voron_2_4_filament_used",
+     "state": "0.0"
+    }
+   ],
+   "advance": 6
+  }
+ ],
+ "expect": {
+  "slot_count": 1,
+  "slots": [
+   {
+    "slot_id": "moonraker:{device:printer}:active:0:0",
+    "kind": "active",
+    "loaded": true,
+    "spool_id": "6f1c1d1e-6b1a-5a4c-9c55-2a1d3f4e5a6b",
+    "label": "Voron 2.4 · Active spool",
+    "printer_key": {}
+   }
+  ],
+  "charges": [
+   {
+    "id": "6f1c1d1e-6b1a-5a4c-9c55-2a1d3f4e5a6b",
+    "grams": 9.544,
+    "source": "print",
+    "slot_id": "moonraker:{device:printer}:active:0:0"
+   }
+  ]
+ }
+}

@@ -1,0 +1,413 @@
+{
+ "description": "P1S with an AMS, an AMS HT and the external spool. A Bambu RFID reel in AMS 1 tray 1 is recognised by tray_uuid; a print's print_weight charges 12.5 g to it (tray 3 holds no ReSpool spool).",
+ "source": "tests/fixtures/bambu_p1s.json (shapes from greghesp/ha-bambulab v3.0.1)",
+ "devices": [
+  {
+   "id": "printer",
+   "name": "P1S_01P00A000000001",
+   "name_by_user": null,
+   "manufacturer": null,
+   "model": "P1S",
+   "via_device_id": null
+  },
+  {
+   "id": "ams1",
+   "name": "P1S_01P00A000000001_AMS_1",
+   "name_by_user": null,
+   "manufacturer": null,
+   "model": "AMS",
+   "via_device_id": "printer"
+  },
+  {
+   "id": "amsht",
+   "name": "P1S_01P00A000000001_AMS_128",
+   "name_by_user": null,
+   "manufacturer": null,
+   "model": "AMS HT",
+   "via_device_id": "printer"
+  },
+  {
+   "id": "ext",
+   "name": "P1S_01P00A000000001_ExternalSpool",
+   "name_by_user": null,
+   "manufacturer": null,
+   "model": "External Spool",
+   "via_device_id": "printer"
+  }
+ ],
+ "entities": [
+  {
+   "entity_id": "sensor.p1s_01p00a000000001_ams_1_tray_1",
+   "platform": "bambu_lab",
+   "unique_id": "P1S_01P00A000000001_AMS_00600A000000001_tray_1",
+   "translation_key": "tray",
+   "device_id": "ams1",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.p1s_01p00a000000001_ams_1_tray_2",
+   "platform": "bambu_lab",
+   "unique_id": "P1S_01P00A000000001_AMS_00600A000000001_tray_2",
+   "translation_key": "tray",
+   "device_id": "ams1",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.p1s_01p00a000000001_ams_1_tray_3",
+   "platform": "bambu_lab",
+   "unique_id": "P1S_01P00A000000001_AMS_00600A000000001_tray_3",
+   "translation_key": "tray",
+   "device_id": "ams1",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.p1s_01p00a000000001_ams_1_tray_4",
+   "platform": "bambu_lab",
+   "unique_id": "P1S_01P00A000000001_AMS_00600A000000001_tray_4",
+   "translation_key": "tray",
+   "device_id": "ams1",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.p1s_01p00a000000001_ams_128_tray_1",
+   "platform": "bambu_lab",
+   "unique_id": "P1S_01P00A000000001_AMS_19C06A000000001_tray_1",
+   "translation_key": "tray",
+   "device_id": "amsht",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.p1s_01p00a000000001_externalspool_external_spool",
+   "platform": "bambu_lab",
+   "unique_id": "P1S_01P00A000000001_ExternalSpool_external_spool",
+   "translation_key": "external_spool",
+   "device_id": "ext",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.p1s_01p00a000000001_print_status",
+   "platform": "bambu_lab",
+   "unique_id": "01P00A000000001_print_status",
+   "translation_key": "print_status",
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.p1s_01p00a000000001_print_progress",
+   "platform": "bambu_lab",
+   "unique_id": "01P00A000000001_print_progress",
+   "translation_key": "print_progress",
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.p1s_01p00a000000001_print_weight",
+   "platform": "bambu_lab",
+   "unique_id": "01P00A000000001_print_weight",
+   "translation_key": "print_weight",
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "binary_sensor.p1s_01p00a000000001_developer_lan_mode",
+   "platform": "bambu_lab",
+   "unique_id": "01P00A000000001_developer_lan_mode",
+   "translation_key": "developer_lan_mode",
+   "device_id": "printer",
+   "disabled_by": null
+  }
+ ],
+ "states": [
+  {
+   "entity_id": "sensor.p1s_01p00a000000001_ams_1_tray_1",
+   "state": "Bambu PLA Basic",
+   "attributes": {
+    "slot": 1,
+    "filament_diameter": 1.75,
+    "remaining_weight_g": null,
+    "active": false,
+    "bed_temp": 55,
+    "color": "#FFFFFFFF",
+    "color_name": "White",
+    "cols": [
+     "#FFFFFFFF"
+    ],
+    "ctype": 0,
+    "dry_temp": 55,
+    "dry_time": 8,
+    "empty": false,
+    "in_extruder": false,
+    "unknown": false,
+    "state": 11,
+    "filament_id": "GFA00",
+    "k_value": 0.02,
+    "tray_weight": 1000,
+    "name": "Bambu PLA Basic",
+    "nozzle_temp_min": 190,
+    "nozzle_temp_max": 230,
+    "remain": 63,
+    "remain_enabled": true,
+    "tag_uid": "A1B2C3D4E5F60708",
+    "tray_uuid": "0123456789ABCDEF0123456789ABCDEF",
+    "type": "PLA",
+    "friendly_name": "P1S AMS 1 Tray 1"
+   }
+  },
+  {
+   "entity_id": "sensor.p1s_01p00a000000001_ams_1_tray_2",
+   "state": "Bambu PETG HF",
+   "attributes": {
+    "slot": 2,
+    "filament_diameter": 1.75,
+    "remaining_weight_g": null,
+    "active": false,
+    "bed_temp": 55,
+    "color": "#2E7D32FF",
+    "color_name": "White",
+    "cols": [
+     "#FFFFFFFF"
+    ],
+    "ctype": 0,
+    "dry_temp": 55,
+    "dry_time": 8,
+    "empty": false,
+    "in_extruder": false,
+    "unknown": false,
+    "state": 11,
+    "filament_id": "GFA00",
+    "k_value": 0.02,
+    "tray_weight": 1000,
+    "name": "Bambu PETG HF",
+    "nozzle_temp_min": 190,
+    "nozzle_temp_max": 230,
+    "remain": 40,
+    "remain_enabled": true,
+    "tag_uid": "0807060504030201",
+    "tray_uuid": "FEDCBA9876543210FEDCBA9876543210",
+    "type": "PETG",
+    "friendly_name": "P1S AMS 1 Tray 2"
+   }
+  },
+  {
+   "entity_id": "sensor.p1s_01p00a000000001_ams_1_tray_3",
+   "state": "Generic PETG",
+   "attributes": {
+    "slot": 3,
+    "filament_diameter": 1.75,
+    "remaining_weight_g": null,
+    "active": false,
+    "bed_temp": 55,
+    "color": "#AFAFAFFF",
+    "color_name": "White",
+    "cols": [
+     "#FFFFFFFF"
+    ],
+    "ctype": 0,
+    "dry_temp": 55,
+    "dry_time": 8,
+    "empty": false,
+    "in_extruder": false,
+    "unknown": false,
+    "state": 11,
+    "filament_id": "GFA00",
+    "k_value": 0.02,
+    "tray_weight": 1000,
+    "name": "Generic PETG",
+    "nozzle_temp_min": 190,
+    "nozzle_temp_max": 230,
+    "remain": -1,
+    "remain_enabled": false,
+    "tag_uid": "0000000000000000",
+    "tray_uuid": "00000000000000000000000000000000",
+    "type": "PETG",
+    "friendly_name": "P1S AMS 1 Tray 3"
+   }
+  },
+  {
+   "entity_id": "sensor.p1s_01p00a000000001_ams_1_tray_4",
+   "state": "Empty",
+   "attributes": {
+    "slot": 4,
+    "filament_diameter": 1.75,
+    "remaining_weight_g": null,
+    "active": false,
+    "bed_temp": 55,
+    "color": "#00000000",
+    "color_name": "White",
+    "cols": [
+     "#FFFFFFFF"
+    ],
+    "ctype": 0,
+    "dry_temp": 55,
+    "dry_time": 8,
+    "empty": true,
+    "in_extruder": false,
+    "unknown": false,
+    "state": 11,
+    "filament_id": "GFA00",
+    "k_value": 0.02,
+    "tray_weight": 1000,
+    "name": "Empty",
+    "nozzle_temp_min": 190,
+    "nozzle_temp_max": 230,
+    "remain": -1,
+    "remain_enabled": true,
+    "tag_uid": "",
+    "tray_uuid": "",
+    "type": "Empty",
+    "friendly_name": "P1S AMS 1 Tray 4"
+   }
+  },
+  {
+   "entity_id": "sensor.p1s_01p00a000000001_ams_128_tray_1",
+   "state": "Bambu ABS",
+   "attributes": {
+    "slot": 1,
+    "filament_diameter": 1.75,
+    "remaining_weight_g": null,
+    "active": false,
+    "bed_temp": 55,
+    "color": "#FFFFFFFF",
+    "color_name": "White",
+    "cols": [
+     "#FFFFFFFF"
+    ],
+    "ctype": 0,
+    "dry_temp": 55,
+    "dry_time": 8,
+    "empty": false,
+    "in_extruder": false,
+    "unknown": false,
+    "state": 11,
+    "filament_id": "GFA00",
+    "k_value": 0.02,
+    "tray_weight": 1000,
+    "name": "Bambu ABS",
+    "nozzle_temp_min": 190,
+    "nozzle_temp_max": 230,
+    "remain": 90,
+    "remain_enabled": true,
+    "tag_uid": "1122334455667788",
+    "tray_uuid": "11112222333344445555666677778888",
+    "type": "ABS",
+    "friendly_name": "P1S AMS 1 Tray 1"
+   }
+  },
+  {
+   "entity_id": "sensor.p1s_01p00a000000001_externalspool_external_spool",
+   "state": "Generic PLA",
+   "attributes": {
+    "type": "PLA",
+    "color": "#000000FF",
+    "empty": false,
+    "remain": -1,
+    "remain_enabled": false,
+    "tag_uid": "",
+    "tray_uuid": "",
+    "name": "Generic PLA"
+   }
+  },
+  {
+   "entity_id": "sensor.p1s_01p00a000000001_print_status",
+   "state": "idle",
+   "attributes": {}
+  },
+  {
+   "entity_id": "sensor.p1s_01p00a000000001_print_progress",
+   "state": "0",
+   "attributes": {
+    "unit_of_measurement": "%"
+   }
+  },
+  {
+   "entity_id": "sensor.p1s_01p00a000000001_print_weight",
+   "state": "0.0",
+   "attributes": {
+    "unit_of_measurement": "g"
+   }
+  },
+  {
+   "entity_id": "binary_sensor.p1s_01p00a000000001_developer_lan_mode",
+   "state": "off",
+   "attributes": {}
+  }
+ ],
+ "ops": [
+  {
+   "type": "upsert",
+   "spool": {
+    "id": "6f1c1d1e-6b1a-5a4c-9c55-2a1d3f4e5a6b",
+    "name": "Bambu PLA Basic white",
+    "brand": "Bambu Lab",
+    "material": "PLA",
+    "color_hex": "#2196F3",
+    "full_g": 1000,
+    "empty_spool_g": 180,
+    "tag_uids": [],
+    "tag_format": "bambu",
+    "aliases": {
+     "bambu_tray_uuid": "0123456789ABCDEF0123456789ABCDEF"
+    }
+   }
+  }
+ ],
+ "steps": [
+  {
+   "states": [
+    {
+     "entity_id": "sensor.p1s_01p00a000000001_print_status",
+     "state": "prepare"
+    }
+   ]
+  },
+  {
+   "states": [
+    {
+     "entity_id": "sensor.p1s_01p00a000000001_print_weight",
+     "state": "20.5",
+     "attributes": {
+      "unit_of_measurement": "g",
+      "AMS 1 Tray 1": 12.5,
+      "AMS 1 Tray 3": 8.0
+     }
+    }
+   ]
+  },
+  {
+   "states": [
+    {
+     "entity_id": "sensor.p1s_01p00a000000001_print_status",
+     "state": "running"
+    }
+   ]
+  },
+  {
+   "states": [
+    {
+     "entity_id": "sensor.p1s_01p00a000000001_print_status",
+     "state": "finish"
+    }
+   ]
+  }
+ ],
+ "expect": {
+  "slots": [
+   {
+    "slot_id": "bambu:{device:printer}:ams:0:0",
+    "spool_id": "6f1c1d1e-6b1a-5a4c-9c55-2a1d3f4e5a6b",
+    "loaded": true,
+    "material": "PLA",
+    "reported_remaining_pct": 63,
+    "kind": "slot"
+   }
+  ],
+  "charges": [
+   {
+    "id": "6f1c1d1e-6b1a-5a4c-9c55-2a1d3f4e5a6b",
+    "grams": 12.5,
+    "source": "bambu",
+    "slot_id": "bambu:{device:printer}:ams:0:0"
+   }
+  ]
+ }
+}

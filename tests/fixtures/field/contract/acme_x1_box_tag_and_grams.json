@@ -1,0 +1,210 @@
+{
+ "description": "A fictitious integration following the slot contract: a box under the printer device. A tagged reel in slot 1 is recognised by tag_uid; its cumulative filament_used_g grows by 7.5 g.",
+ "source": "tests/fixtures/contract_acme_x1.json (synthetic, docs/SLOT_CONTRACT.md v1)",
+ "devices": [
+  {
+   "id": "printer",
+   "name": "Acme X1",
+   "name_by_user": null,
+   "manufacturer": null,
+   "model": "X1",
+   "via_device_id": null
+  },
+  {
+   "id": "box",
+   "name": "Acme X1 Box",
+   "name_by_user": null,
+   "manufacturer": null,
+   "model": "Box",
+   "via_device_id": "printer"
+  }
+ ],
+ "entities": [
+  {
+   "entity_id": "sensor.acme_x1_box_slot_1",
+   "platform": "acme_printer",
+   "unique_id": "X1-0001-box1-slot1",
+   "translation_key": null,
+   "device_id": "box",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.acme_x1_box_slot_2",
+   "platform": "acme_printer",
+   "unique_id": "X1-0001-box1-slot2",
+   "translation_key": null,
+   "device_id": "box",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.acme_x1_box_slot_2_used",
+   "platform": "acme_printer",
+   "unique_id": "X1-0001-box1-slot2-used",
+   "translation_key": null,
+   "device_id": "box",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.acme_x1_box_slot_3",
+   "platform": "acme_printer",
+   "unique_id": "X1-0001-box1-slot3",
+   "translation_key": null,
+   "device_id": "box",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.acme_x1_box_slot_4",
+   "platform": "acme_printer",
+   "unique_id": "X1-0001-box1-slot4",
+   "translation_key": null,
+   "device_id": "box",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.acme_x1_nozzle_temp",
+   "platform": "acme_printer",
+   "unique_id": "X1-0001-nozzle",
+   "translation_key": null,
+   "device_id": "printer",
+   "disabled_by": null
+  }
+ ],
+ "states": [
+  {
+   "entity_id": "sensor.acme_x1_box_slot_1",
+   "state": "PLA",
+   "attributes": {
+    "respool_slot_contract": 1,
+    "slot": 1,
+    "unit": "Box 1",
+    "loaded": true,
+    "material": "PLA",
+    "color_hex": "#2196f3",
+    "tag_uid": "04:A1:B2:C3:D4:E5:F6",
+    "remaining_pct": 63,
+    "remaining_g": 630.0,
+    "filament_used_g": 412.5,
+    "friendly_name": "Acme X1 Box slot 1"
+   }
+  },
+  {
+   "entity_id": "sensor.acme_x1_box_slot_2",
+   "state": "PETG",
+   "attributes": {
+    "respool_slot_contract": 1,
+    "slot": 2,
+    "unit": "Box 1",
+    "loaded": true,
+    "material": "PETG",
+    "colors_hex": [
+     "#FFFFFF",
+     "#000000"
+    ],
+    "sku": "AHPEBW-102-A7F3C2",
+    "filament_used_entity": "sensor.acme_x1_box_slot_2_used",
+    "friendly_name": "Acme X1 Box slot 2"
+   }
+  },
+  {
+   "entity_id": "sensor.acme_x1_box_slot_2_used",
+   "state": "100.0",
+   "attributes": {
+    "unit_of_measurement": "g",
+    "state_class": "total_increasing",
+    "device_class": "weight",
+    "friendly_name": "Acme X1 Box slot 2 used"
+   }
+  },
+  {
+   "entity_id": "sensor.acme_x1_box_slot_3",
+   "state": "Empty",
+   "attributes": {
+    "respool_slot_contract": 1,
+    "slot": 3,
+    "loaded": false,
+    "filament_used_g": 0,
+    "friendly_name": "Acme X1 Box slot 3"
+   }
+  },
+  {
+   "entity_id": "sensor.acme_x1_box_slot_4",
+   "state": "unavailable",
+   "attributes": {
+    "respool_slot_contract": 1,
+    "slot": 4,
+    "friendly_name": "Acme X1 Box slot 4"
+   }
+  },
+  {
+   "entity_id": "sensor.acme_x1_nozzle_temp",
+   "state": "210",
+   "attributes": {
+    "unit_of_measurement": "°C"
+   }
+  }
+ ],
+ "ops": [
+  {
+   "type": "upsert",
+   "spool": {
+    "id": "6f1c1d1e-6b1a-5a4c-9c55-2a1d3f4e5a6b",
+    "name": "Blue PLA",
+    "brand": "Anycubic",
+    "material": "PLA",
+    "color_hex": "#2196F3",
+    "full_g": 1000,
+    "empty_spool_g": 180,
+    "tag_uids": [
+     "04A1B2C3D4E5F6"
+    ],
+    "tag_format": "none",
+    "aliases": {}
+   }
+  }
+ ],
+ "steps": [
+  {
+   "states": [
+    {
+     "entity_id": "sensor.acme_x1_box_slot_1",
+     "state": "PLA",
+     "attributes": {
+      "respool_slot_contract": 1,
+      "slot": 1,
+      "unit": "Box 1",
+      "loaded": true,
+      "material": "PLA",
+      "color_hex": "#2196f3",
+      "tag_uid": "04:A1:B2:C3:D4:E5:F6",
+      "remaining_pct": 63,
+      "remaining_g": 630.0,
+      "filament_used_g": 420.0,
+      "friendly_name": "Acme X1 Box slot 1"
+     }
+    }
+   ]
+  }
+ ],
+ "expect": {
+  "slot_count": 4,
+  "slots": [
+   {
+    "slot_id": "contract:{device:box}:slot:0:1",
+    "spool_id": "6f1c1d1e-6b1a-5a4c-9c55-2a1d3f4e5a6b",
+    "printer": "Acme X1",
+    "label": "Box 1 · Slot 1",
+    "printer_key": {
+     "tag_uid": "04A1B2C3D4E5F6"
+    }
+   }
+  ],
+  "charges": [
+   {
+    "id": "6f1c1d1e-6b1a-5a4c-9c55-2a1d3f4e5a6b",
+    "grams": 7.5,
+    "source": "contract",
+    "slot_id": "contract:{device:box}:slot:0:1"
+   }
+  ]
+ }
+}
