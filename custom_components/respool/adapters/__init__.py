@@ -1,0 +1,22 @@
+"""Slot adapters, one per printer integration."""
+
+from __future__ import annotations
+
+from .anycubic import AnycubicAdapter
+from .bambu import BambuAdapter
+from .base import Adapter, EntityAdapter, WriteError
+from .creality import CrealityAdapter
+from .elegoo import ElegooAdapter
+from .manual import ManualAdapter
+from .prusalink import PrusaLinkAdapter
+
+ADAPTER_CLASSES: tuple[type[Adapter], ...] = (
+    AnycubicAdapter,
+    BambuAdapter,
+    CrealityAdapter,
+    ElegooAdapter,
+    PrusaLinkAdapter,
+    ManualAdapter,
+)
+
+__all__ = ["ADAPTER_CLASSES", "Adapter", "EntityAdapter", "WriteError"]

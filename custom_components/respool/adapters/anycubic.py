@@ -1,0 +1,308 @@
+"""Anycubic ACE adapter (integration domain `anycubic_cloud`).
+
+Interface, as published by the Anycubic Cloud & LAN integration
+(Nino6689/hass-anycubic, read at 4759c32; only entity keys, attributes and
+services.yaml were consulted, no code was taken from that GPL project):
+
+* sensor `ace_slot_N` (N = 1-4 first ACE, 5-8 second ACE), state = material,
+  attributes `slot`, `sku`, `color_hex`, `colors_hex`, `spool_loaded`,
+  `status`, `consumables_percent`.
+* sensor `ace_slot_N_filament_used`: grams charged to the reel in the slot,
+  total increasing, drops back when the reel changes. Disabled by default.
+* sensor `ace_slot_N_filament_remaining`: grams left by the integration's
+  estimate. Disabled by default.
+* number `ace_slot_N_spool_weight`: the reel's start weight in grams.
+* unique_id `<machine mac>-<key>`; translation_key = key. ACE entities sit
+  on an ACE device whose `via_device` is the printer.
+* actions `anycubic_cloud.multi_color_box_set_slot_<material>` with
+  `config_entry`, `device_id` (printer), `box_id` (0-1), `slot_number` (1-4),
+  `slot_color_red/green/blue`.
+
+ReSpool writes `<BASE>-<UID6>` into the ACE tag's SKU, which the integration
+reports as the slot's `sku`; that matches the spool alias `anycubic_sku`.
+"""
+
+from __future__ import annotations
+
+import re
+import time
+from typing import Any
+
+from homeassistant.core import State
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import device_registry as dr, entity_registry as er
+import voluptuous as vol
+
+from ..const import ADAPTER_ANYCUBIC, LOGGER
+from ..models import Slot, SpoolEntry, to_float
+from .base import EntityAdapter, Tracked, WriteError, device_label, state_value
+from .common import hex6, material_base, rgb
+
+DOMAIN = "anycubic_cloud"
+SLOTS_PER_ACE = 4
+KEY_RE = re.compile(r"(?:^|-)ace_slot_(\d+)(?:_(filament_used|filament_remaining|spool_weight))?$")
+ROLE_BY_SUFFIX = {
+    None: ("sensor", "slot"),
+    "filament_used": ("sensor", "used"),
+    "filament_remaining": ("sensor", "remaining"),
+    "spool_weight": ("number", "weight"),
+}
+# Anycubic's slot actions, by base material (see services.yaml).
+SLOT_ACTIONS = ("pla_se", "pacf", "petg", "hips", "pla", "abs", "asa", "pc", "pa")
+# A remaining-weight change this soon after the spool weight changed is a
+# re-base, not consumption.
+REBASE_SECONDS = 20.0
+
+COUNTER_USED = "used"
+
+
+def slot_action_for(material: str | None) -> str | None:
+    """Return the Anycubic slot action suffix for a material, if there is one."""
+    base = material_base(material)
+    if not base:
+        return None
+    if base in ("PLASE",):
+        return "pla_se"
+    if base.startswith("PACF") or base in ("PA12CF", "PAHTCF", "PA6CF"):
+        return "pacf"
+    if base.startswith("PETG") or base == "PET":
+        return "petg"
+    if base.startswith("PLA"):
+        return "pla"
+    for suffix in ("abs", "asa", "hips", "pc"):
+        if base == suffix.upper():
+            return suffix
+    if base in ("PA", "PA6", "PA12", "NYLON"):
+        return "pa"
+    return None
+
+
+class AnycubicAdapter(EntityAdapter):
+    """ACE slots from the Anycubic integration."""
+
+    key = ADAPTER_ANYCUBIC
+    name = "Anycubic"
+    domain = DOMAIN
+
+    def __init__(self, hass, manager) -> None:
+        """Initialise the adapter."""
+        super().__init__(hass, manager)
+        # group -> monotonic time of the last spool-weight change.
+        self._rebase_until: dict[tuple[Any, ...], float] = {}
+
+    def classify(
+        self, entry: er.RegistryEntry, device: dr.DeviceEntry | None
+    ) -> tuple[tuple[Any, ...], str] | None:
+        """Recognise ACE slot entities by translation key, else by unique_id."""
+        match = None
+        if entry.translation_key:
+            match = KEY_RE.search(entry.translation_key)
+        if match is None and entry.unique_id:
+            match = KEY_RE.search(str(entry.unique_id))
+        if match is None:
+            return None
+        domain, role = ROLE_BY_SUFFIX[match.group(2)]
+        if entry.domain != domain:
+            return None
+        number = int(match.group(1))
+        if number < 1:
+            return None
+        printer_id = device.via_device_id if device and device.via_device_id else entry.device_id
+        if printer_id is None:
+            return None
+        return ("ace", printer_id, number), role
+
+    # ------------------------------------------------------------------ slots
+
+    @staticmethod
+    def _position(number: int) -> tuple[int, int]:
+        return (number - 1) // SLOTS_PER_ACE, (number - 1) % SLOTS_PER_ACE
+
+    def slots(self) -> list[Slot]:
+        """Return one slot per ACE slot sensor."""
+        out = []
+        has_action = any(
+            self.hass.services.has_service(DOMAIN, f"multi_color_box_set_slot_{a}")
+            for a in SLOT_ACTIONS
+        )
+        for group in self.groups():
+            roles = self.roles(group)
+            slot_tracked = roles.get("slot")
+            if slot_tracked is None:
+                continue
+            _, printer_id, number = group
+            unit_index, slot_index = self._position(number)
+            printer = self.device(printer_id)
+            unit_device = self.device(slot_tracked.device_id)
+            model = (
+                unit_device.model
+                if unit_device is not None and unit_device.id != printer_id and unit_device.model
+                else "ACE"
+            )
+            unit = model if unit_index == 0 else f"{model} {unit_index + 1}"
+            state = self.get_state(slot_tracked)
+            attrs = state.attributes if state is not None else {}
+            available = state_value(state) is not None
+            loaded = attrs.get("spool_loaded") if available else None
+            sku = attrs.get("sku") if available else None
+            if available and not isinstance(loaded, bool):
+                loaded = None
+            if not self.allow_writes:
+                can_write, note = False, "Printer writes are turned off in ReSpool's options."
+            elif not has_action:
+                can_write, note = False, "The Anycubic integration offers no slot action."
+            else:
+                can_write = True
+                note = (
+                    "Sets material and colour through the Anycubic integration and "
+                    "copies the spool's full weight to the slot's spool weight."
+                )
+            out.append(
+                Slot(
+                    slot_id=f"{self.key}:{printer_id}:ace:{unit_index}:{slot_index}",
+                    adapter=self.key,
+                    printer=device_label(printer),
+                    unit=unit,
+                    label=f"{unit} · Slot {slot_index + 1}",
+                    loaded=loaded,
+                    material=state_value(state) if available else None,
+                    color_hex=hex6(attrs.get("color_hex")) if available else None,
+                    reported_remaining_pct=to_float(attrs.get("consumables_percent"))
+                    if available
+                    else None,
+                    printer_key={"anycubic_sku": str(sku)} if sku else {},
+                    can_write=can_write,
+                    write_note=note,
+                    context={
+                        "group": group,
+                        "printer_device_id": printer_id,
+                        "config_entry_id": slot_tracked.config_entry_id,
+                        "box_id": unit_index,
+                        "slot_number": slot_index + 1,
+                        "weight_entity": roles["weight"].entity_id if "weight" in roles else None,
+                        "consumption": "filament_used"
+                        if "used" in roles
+                        else "filament_remaining"
+                        if "remaining" in roles
+                        else None,
+                    },
+                )
+            )
+        return out
+
+    def slot_id_for(self, group: tuple[Any, ...]) -> str:
+        """Return the slot id of a group."""
+        _, printer_id, number = group
+        unit_index, slot_index = self._position(number)
+        return f"{self.key}:{printer_id}:ace:{unit_index}:{slot_index}"
+
+    # ------------------------------------------------------------ consumption
+
+    def on_discovered(self) -> None:
+        """Seed the used counters; charge what was used while ReSpool was not running."""
+        for tracked in self.tracked.values():
+            if tracked.role != "used":
+                continue
+            current = to_float(state_value(self.get_state(tracked)))
+            if current is None:
+                continue
+            previous = self.counter(COUNTER_USED, tracked.registry_id)
+            if previous is not None and current > previous:
+                self.manager.charge_slot(
+                    self.slot_id_for(tracked.group), current - previous, self.key
+                )
+            self.set_counter(COUNTER_USED, tracked.registry_id, current)
+
+    def on_state_change(
+        self, tracked: Tracked, old_state: State | None, new_state: State | None
+    ) -> None:
+        """Charge from filament_used, or from drops in filament_remaining."""
+        roles = self.roles(tracked.group)
+        if tracked.role == "weight":
+            self._rebase_until[tracked.group] = time.monotonic() + REBASE_SECONDS
+            return
+        if tracked.role == "used":
+            new = to_float(state_value(new_state))
+            if new is None:
+                return
+            previous = self.counter(COUNTER_USED, tracked.registry_id)
+            if previous is None:
+                previous = to_float(state_value(old_state))
+            self.set_counter(COUNTER_USED, tracked.registry_id, new)
+            if previous is not None and new > previous:
+                self.manager.charge_slot(self.slot_id_for(tracked.group), new - previous, self.key)
+            return
+        if tracked.role == "remaining" and "used" not in roles:
+            old = to_float(state_value(old_state))
+            new = to_float(state_value(new_state))
+            if old is None or new is None or new >= old:
+                return
+            if time.monotonic() < self._rebase_until.get(tracked.group, 0.0):
+                LOGGER.debug(
+                    "Anycubic %s: remaining fell after a weight change; re-based", tracked.entity_id
+                )
+                return
+            self.manager.charge_slot(self.slot_id_for(tracked.group), old - new, self.key)
+
+    # ---------------------------------------------------------------- writes
+
+    async def async_write_slot(self, slot: Slot, spool: SpoolEntry) -> str | None:
+        """Set the ACE slot's material and colour."""
+        action = slot_action_for(spool.record.get("material"))
+        if action is None:
+            material = spool.record.get("material") or "this material"
+            raise WriteError(f"Anycubic has no slot action for {material}.")
+        service = f"multi_color_box_set_slot_{action}"
+        if not self.hass.services.has_service(DOMAIN, service):
+            raise WriteError(f"The Anycubic integration has no {service} action.")
+        color = spool.record.get("color_hex")
+        if not color:
+            raise WriteError("The spool has no colour to send.")
+        if (
+            slot.material
+            and material_base(slot.material) == material_base(spool.record.get("material"))
+            and (slot.color_hex or "").upper() == color.upper()
+        ):
+            return "The slot already shows this material and colour."
+        red, green, blue = rgb(color)
+        ctx = slot.context
+        try:
+            await self.hass.services.async_call(
+                DOMAIN,
+                service,
+                {
+                    "config_entry": ctx["config_entry_id"],
+                    "device_id": ctx["printer_device_id"],
+                    "box_id": ctx["box_id"],
+                    "slot_number": ctx["slot_number"],
+                    "slot_color_red": red,
+                    "slot_color_green": green,
+                    "slot_color_blue": blue,
+                },
+                blocking=True,
+            )
+        except (HomeAssistantError, vol.Invalid) as err:
+            raise WriteError(str(err) or type(err).__name__) from err
+        return f"Set {action.upper().replace('_', ' ')} and {color} on the slot."
+
+    async def async_spool_bound(self, slot: Slot, spool: SpoolEntry, source: str) -> None:
+        """Copy the spool's full weight to the slot's spool weight number."""
+        entity_id = slot.context.get("weight_entity")
+        if not entity_id or not self.allow_writes:
+            return
+        current = to_float(state_value(self.hass.states.get(entity_id)))
+        if current is None or abs(current - spool.full_g) < 0.5:
+            return
+        self._rebase_until[slot.context["group"]] = time.monotonic() + REBASE_SECONDS
+        try:
+            await self.hass.services.async_call(
+                "number",
+                "set_value",
+                {"entity_id": entity_id, "value": spool.full_g},
+                blocking=True,
+            )
+        except (HomeAssistantError, vol.Invalid) as err:
+            LOGGER.warning("Could not set %s to %s g: %s", entity_id, spool.full_g, err)
+            self.write_refused(slot.printer, f"Setting the spool weight failed: {err}")
+            return
+        LOGGER.debug("Set %s to %s g for spool %s", entity_id, spool.full_g, spool.id)

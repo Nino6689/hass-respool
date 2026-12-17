@@ -1,0 +1,109 @@
+"""Constants for the ReSpool integration."""
+
+from __future__ import annotations
+
+import logging
+from typing import Final
+import uuid
+
+DOMAIN: Final = "respool"
+LOGGER = logging.getLogger(__package__)
+
+# The app <-> integration contract version (docs/CONTRACT.md).
+CONTRACT_VERSION: Final = 1
+
+# Namespace for ReSpool IDs derived from a tag's factory UID (contract section 1).
+RESPOOL_NAMESPACE: Final = uuid.UUID("31062f81-b5bd-4f86-a5f8-46367e841508")
+
+STORAGE_KEY: Final = DOMAIN
+STORAGE_VERSION: Final = 1
+STORAGE_MINOR_VERSION: Final = 1
+SAVE_DELAY: Final = 2.0
+
+# How many op ids `respool/apply` remembers for idempotent replays.
+OP_LOG_SIZE: Final = 2000
+
+DEFAULT_FULL_G: Final = 1000.0
+
+# Options
+CONF_LOW_THRESHOLD: Final = "low_threshold_pct"
+CONF_SPOOLMAN_URL: Final = "spoolman_url"
+CONF_ALLOW_WRITES: Final = "allow_printer_writes"
+CONF_ADAPTER_PREFIX: Final = "adapter_"
+
+DEFAULT_LOW_THRESHOLD: Final = 15
+
+# Adapter keys (also used in slot ids).
+ADAPTER_ANYCUBIC: Final = "anycubic"
+ADAPTER_BAMBU: Final = "bambu"
+ADAPTER_CREALITY: Final = "creality"
+ADAPTER_ELEGOO: Final = "elegoo"
+ADAPTER_PRUSALINK: Final = "prusalink"
+ADAPTER_MANUAL: Final = "manual"
+
+ADAPTER_KEYS: Final = (
+    ADAPTER_ANYCUBIC,
+    ADAPTER_BAMBU,
+    ADAPTER_CREALITY,
+    ADAPTER_ELEGOO,
+    ADAPTER_PRUSALINK,
+    ADAPTER_MANUAL,
+)
+
+# Events (contract section 5).
+EVENT_RUNNING_LOW: Final = "respool_running_low"
+EVENT_EMPTY: Final = "respool_empty"
+EVENT_CONSUMED: Final = "respool_consumed"
+
+# Internal dispatcher signals, suffixed with the config entry id.
+SIGNAL_SPOOL_ADDED: Final = f"{DOMAIN}_spool_added_{{}}"
+SIGNAL_SPOOL_UPDATED: Final = f"{DOMAIN}_spool_updated_{{}}"
+SIGNAL_TOTALS_UPDATED: Final = f"{DOMAIN}_totals_updated_{{}}"
+SIGNAL_TODO_UPDATED: Final = f"{DOMAIN}_todo_updated_{{}}"
+
+# Repair issue ids.
+ISSUE_SPOOLMAN_UNREACHABLE: Final = "spoolman_unreachable"
+ISSUE_WRITE_REFUSED: Final = "write_refused_{}"
+
+TAG_FORMATS: Final = frozenset(
+    {
+        "anycubic_ace",
+        "elegoo",
+        "tigertag",
+        "openprinttag",
+        "opentag3d",
+        "openspool",
+        "qidi",
+        "creality_cfs",
+        "bambu",
+        "snapmaker",
+        "none",
+    }
+)
+
+ALIAS_KEYS: Final = (
+    "anycubic_sku",
+    "bambu_tray_uuid",
+    "bambu_tag_uid",
+    "spoolman_id",
+    "tigertag_uid",
+    "creality_serial",
+)
+
+# Typical densities (g/cm3), used only where a spool has none and a
+# conversion from length is unavoidable.
+DEFAULT_DENSITY: Final = {
+    "PLA": 1.24,
+    "PETG": 1.27,
+    "PET": 1.27,
+    "ABS": 1.04,
+    "ASA": 1.07,
+    "TPU": 1.21,
+    "PC": 1.20,
+    "PA": 1.14,
+    "NYLON": 1.14,
+    "HIPS": 1.04,
+    "PVA": 1.23,
+    "PP": 0.90,
+}
+FALLBACK_DENSITY: Final = 1.24

@@ -1,0 +1,35 @@
+{
+  "entity": {
+    "sensor": {
+      "remaining": { "default": "mdi:printer-3d-nozzle" },
+      "remaining_percent": { "default": "mdi:gauge" },
+      "slot": { "default": "mdi:tray-arrow-down" },
+      "location": { "default": "mdi:map-marker-outline" },
+      "spool_count": { "default": "mdi:counter" },
+      "running_low_count": { "default": "mdi:alert-circle-outline" },
+      "total_remaining": { "default": "mdi:scale" }
+    },
+    "binary_sensor": {
+      "running_low": {
+        "default": "mdi:check-circle-outline",
+        "state": { "on": "mdi:alert-circle" }
+      }
+    },
+    "todo": {
+      "filament_to_buy": { "default": "mdi:cart-outline" }
+    }
+  },
+  "services": {
+    "upsert_spool": { "service": "mdi:pencil-plus" },
+    "record_weight": { "service": "mdi:scale" },
+    "assign_to_slot": { "service": "mdi:tray-arrow-down" },
+    "unassign": { "service": "mdi:tray-arrow-up" },
+    "consume": { "service": "mdi:minus-circle-outline" },
+    "archive_spool": { "service": "mdi:archive-arrow-down" },
+    "delete_spool": { "service": "mdi:delete" },
+    "get_spools": { "service": "mdi:format-list-bulleted" },
+    "get_slots": { "service": "mdi:view-grid-outline" },
+    "add_manual_slot": { "service": "mdi:plus-box-outline" },
+    "remove_manual_slot": { "service": "mdi:minus-box-outline" }
+  }
+}

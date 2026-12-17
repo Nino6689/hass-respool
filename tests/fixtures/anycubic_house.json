@@ -1,0 +1,383 @@
+{
+ "_source": "Live Home Assistant, Anycubic Cloud & LAN integration, Kobra S1 + ACE Pro, 2026-12-17. Sanitised: only ACE slot entities kept; secrets, addresses and names removed. The house has the per-slot filament_used sensors disabled (their default), so they are absent here.",
+ "printer": {
+  "name": "Anycubic Kobra S1",
+  "model": "Kobra S1",
+  "machine_mac": "A4E88D000001"
+ },
+ "ace": {
+  "name": "Anycubic Kobra S1 ACE Pro",
+  "model": "ACE Pro"
+ },
+ "states": [
+  {
+   "entity_id": "number.anycubic_kobra_s1_ace_pro_ace_slot_1_spool_weight",
+   "key": "ace_slot_1_spool_weight",
+   "domain": "number",
+   "state": "1000.0",
+   "attributes": {
+    "min": 0,
+    "max": 10000,
+    "step": 1,
+    "mode": "box",
+    "unit_of_measurement": "g",
+    "device_class": "weight",
+    "friendly_name": "Anycubic Kobra S1 ACE Pro ACE slot 1 spool weight"
+   }
+  },
+  {
+   "entity_id": "number.anycubic_kobra_s1_ace_pro_ace_slot_2_spool_weight",
+   "key": "ace_slot_2_spool_weight",
+   "domain": "number",
+   "state": "1000.0",
+   "attributes": {
+    "min": 0,
+    "max": 10000,
+    "step": 1,
+    "mode": "box",
+    "unit_of_measurement": "g",
+    "device_class": "weight",
+    "friendly_name": "Anycubic Kobra S1 ACE Pro ACE slot 2 spool weight"
+   }
+  },
+  {
+   "entity_id": "number.anycubic_kobra_s1_ace_pro_ace_slot_3_spool_weight",
+   "key": "ace_slot_3_spool_weight",
+   "domain": "number",
+   "state": "1000.0",
+   "attributes": {
+    "min": 0,
+    "max": 10000,
+    "step": 1,
+    "mode": "box",
+    "unit_of_measurement": "g",
+    "device_class": "weight",
+    "friendly_name": "Anycubic Kobra S1 ACE Pro ACE slot 3 spool weight"
+   }
+  },
+  {
+   "entity_id": "number.anycubic_kobra_s1_ace_pro_ace_slot_4_spool_weight",
+   "key": "ace_slot_4_spool_weight",
+   "domain": "number",
+   "state": "1000.0",
+   "attributes": {
+    "min": 0,
+    "max": 10000,
+    "step": 1,
+    "mode": "box",
+    "unit_of_measurement": "g",
+    "device_class": "weight",
+    "friendly_name": "Anycubic Kobra S1 ACE Pro ACE slot 4 spool weight"
+   }
+  },
+  {
+   "entity_id": "sensor.anycubic_kobra_s1_ace_spools",
+   "key": "ace_spools",
+   "domain": "sensor",
+   "state": "active",
+   "attributes": {
+    "spool_info": [
+     {
+      "slot": 1,
+      "color": [
+       33,
+       150,
+       243
+      ],
+      "color_hex": "#2196F3",
+      "colors_hex": [
+       "#2196F3"
+      ],
+      "color_group": [
+       [
+        33,
+        150,
+        243,
+        255
+       ]
+      ],
+      "is_multi_color": false,
+      "sku": "AHPLGY-106-A30001",
+      "status": 5,
+      "spool_loaded": true,
+      "edit_status": 0,
+      "icon_type": null,
+      "consumables_percent": null,
+      "material_type": "PLA"
+     },
+     {
+      "slot": 2,
+      "color": [
+       240,
+       240,
+       237
+      ],
+      "color_hex": "#F0F0ED",
+      "colors_hex": [
+       "#F0F0ED"
+      ],
+      "color_group": [
+       [
+        240,
+        240,
+        237,
+        255
+       ]
+      ],
+      "is_multi_color": false,
+      "sku": "AHPLGY-106-D77983",
+      "status": 5,
+      "spool_loaded": true,
+      "edit_status": 0,
+      "icon_type": null,
+      "consumables_percent": null,
+      "material_type": "PLA"
+     },
+     {
+      "slot": 3,
+      "color": [
+       33,
+       39,
+       33
+      ],
+      "color_hex": "#212721",
+      "colors_hex": [
+       "#212721"
+      ],
+      "color_group": [
+       [
+        33,
+        39,
+        33,
+        255
+       ]
+      ],
+      "is_multi_color": false,
+      "sku": null,
+      "status": 5,
+      "spool_loaded": true,
+      "edit_status": 1,
+      "icon_type": null,
+      "consumables_percent": null,
+      "material_type": "PLA"
+     },
+     {
+      "slot": 4,
+      "color": [
+       239,
+       240,
+       241
+      ],
+      "color_hex": "#EFF0F1",
+      "colors_hex": [
+       "#EFF0F1"
+      ],
+      "color_group": [
+       [
+        239,
+        240,
+        241,
+        255
+       ]
+      ],
+      "is_multi_color": false,
+      "sku": "AHPEBW-102",
+      "status": 4,
+      "spool_loaded": false,
+      "edit_status": 2,
+      "icon_type": null,
+      "consumables_percent": null,
+      "material_type": "PETG"
+     }
+    ],
+    "box_info": {
+     "box_id": 0,
+     "model_id": 40001,
+     "status": 1,
+     "temperature": 28,
+     "humidity": null,
+     "auto_feed": false,
+     "loaded_slot": 1,
+     "feed_status": null
+    },
+    "friendly_name": "Anycubic Kobra S1 ACE Pro ACE Spools"
+   }
+  },
+  {
+   "entity_id": "sensor.anycubic_kobra_s1_ace_slot_1",
+   "key": "ace_slot_1",
+   "domain": "sensor",
+   "state": "PLA",
+   "attributes": {
+    "slot": 1,
+    "color": [
+     33,
+     150,
+     243
+    ],
+    "color_hex": "#2196F3",
+    "colors_hex": [
+     "#2196F3"
+    ],
+    "is_multi_color": false,
+    "sku": "AHPLGY-106-A30001",
+    "status": 5,
+    "spool_loaded": true,
+    "edit_status": 0,
+    "consumables_percent": null,
+    "friendly_name": "Anycubic Kobra S1 ACE Pro ACE Slot 1"
+   }
+  },
+  {
+   "entity_id": "sensor.anycubic_kobra_s1_ace_pro_ace_slot_1_filament_remaining",
+   "key": "ace_slot_1_filament_remaining",
+   "domain": "sensor",
+   "state": "820.5",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "g",
+    "device_class": "weight",
+    "friendly_name": "Anycubic Kobra S1 ACE Pro ACE slot 1 filament remaining"
+   }
+  },
+  {
+   "entity_id": "sensor.anycubic_kobra_s1_ace_pro_ace_slot_1_filament_remaining_percent",
+   "key": "ace_slot_1_filament_remaining_percent",
+   "domain": "sensor",
+   "state": "82.1",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "%",
+    "friendly_name": "Anycubic Kobra S1 ACE Pro ACE slot 1 filament remaining percent"
+   }
+  },
+  {
+   "entity_id": "sensor.anycubic_kobra_s1_ace_slot_2",
+   "key": "ace_slot_2",
+   "domain": "sensor",
+   "state": "PLA",
+   "attributes": {
+    "slot": 2,
+    "color": [
+     240,
+     240,
+     237
+    ],
+    "color_hex": "#F0F0ED",
+    "colors_hex": [
+     "#F0F0ED"
+    ],
+    "is_multi_color": false,
+    "sku": "AHPLGY-106-D77983",
+    "status": 5,
+    "spool_loaded": true,
+    "edit_status": 0,
+    "consumables_percent": null,
+    "friendly_name": "Anycubic Kobra S1 ACE Pro ACE Slot 2"
+   }
+  },
+  {
+   "entity_id": "sensor.anycubic_kobra_s1_ace_pro_ace_slot_2_filament_remaining",
+   "key": "ace_slot_2_filament_remaining",
+   "domain": "sensor",
+   "state": "289.5",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "g",
+    "device_class": "weight",
+    "friendly_name": "Anycubic Kobra S1 ACE Pro ACE slot 2 filament remaining"
+   }
+  },
+  {
+   "entity_id": "sensor.anycubic_kobra_s1_ace_pro_ace_slot_2_filament_remaining_percent",
+   "key": "ace_slot_2_filament_remaining_percent",
+   "domain": "sensor",
+   "state": "28.9",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "%",
+    "friendly_name": "Anycubic Kobra S1 ACE Pro ACE slot 2 filament remaining percent"
+   }
+  },
+  {
+   "entity_id": "sensor.anycubic_kobra_s1_ace_slot_3",
+   "key": "ace_slot_3",
+   "domain": "sensor",
+   "state": "PLA",
+   "attributes": {
+    "slot": 3,
+    "color": [
+     33,
+     39,
+     33
+    ],
+    "color_hex": "#212721",
+    "colors_hex": [
+     "#212721"
+    ],
+    "is_multi_color": false,
+    "sku": null,
+    "status": 5,
+    "spool_loaded": true,
+    "edit_status": 1,
+    "consumables_percent": null,
+    "friendly_name": "Anycubic Kobra S1 ACE Pro ACE Slot 3"
+   }
+  },
+  {
+   "entity_id": "sensor.anycubic_kobra_s1_ace_pro_ace_slot_3_filament_remaining",
+   "key": "ace_slot_3_filament_remaining",
+   "domain": "sensor",
+   "state": "571.1",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "g",
+    "device_class": "weight",
+    "friendly_name": "Anycubic Kobra S1 ACE Pro ACE slot 3 filament remaining"
+   }
+  },
+  {
+   "entity_id": "sensor.anycubic_kobra_s1_ace_pro_ace_slot_3_filament_remaining_percent",
+   "key": "ace_slot_3_filament_remaining_percent",
+   "domain": "sensor",
+   "state": "57.1",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "%",
+    "friendly_name": "Anycubic Kobra S1 ACE Pro ACE slot 3 filament remaining percent"
+   }
+  },
+  {
+   "entity_id": "sensor.anycubic_kobra_s1_ace_slot_4",
+   "key": "ace_slot_4",
+   "domain": "sensor",
+   "state": "unavailable",
+   "attributes": {
+    "friendly_name": "Anycubic Kobra S1 ACE Pro ACE Slot 4"
+   }
+  },
+  {
+   "entity_id": "sensor.anycubic_kobra_s1_ace_pro_ace_slot_4_filament_remaining",
+   "key": "ace_slot_4_filament_remaining",
+   "domain": "sensor",
+   "state": "unavailable",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "g",
+    "device_class": "weight",
+    "friendly_name": "Anycubic Kobra S1 ACE Pro ACE slot 4 filament remaining"
+   }
+  },
+  {
+   "entity_id": "sensor.anycubic_kobra_s1_ace_pro_ace_slot_4_filament_remaining_percent",
+   "key": "ace_slot_4_filament_remaining_percent",
+   "domain": "sensor",
+   "state": "unavailable",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "%",
+    "friendly_name": "Anycubic Kobra S1 ACE Pro ACE slot 4 filament remaining percent"
+   }
+  }
+ ]
+}

@@ -1,0 +1,515 @@
+"""The ReSpool manager: registry + adapters + ops + live subscriptions."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Callable
+import json
+from typing import Any
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr, issue_registry as ir
+from homeassistant.loader import async_get_integration
+from homeassistant.util import dt as dt_util
+
+from .adapters import ADAPTER_CLASSES, Adapter, WriteError
+from .const import (
+    ADAPTER_MANUAL,
+    CONF_ADAPTER_PREFIX,
+    CONF_ALLOW_WRITES,
+    CONF_LOW_THRESHOLD,
+    CONF_SPOOLMAN_URL,
+    CONTRACT_VERSION,
+    DEFAULT_LOW_THRESHOLD,
+    DOMAIN,
+    ISSUE_WRITE_REFUSED,
+    LOGGER,
+)
+from .models import RecordError, Slot, SpoolEntry, normalise_id, parse_time
+from .registry import SpoolRegistry
+from .spoolman import SpoolmanMirror, url_host
+from .websocket import subscribers
+
+WRITE_TIMEOUT = 30
+OP_TYPES = ("upsert", "measure", "assign", "unassign", "consume", "archive", "delete")
+
+
+def totals_identifier(entry_id: str) -> tuple[str, str]:
+    """Return the device identifier of the totals device."""
+    return (DOMAIN, f"{entry_id}_totals")
+
+
+class RespoolManager:
+    """Runs one ReSpool config entry."""
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        """Initialise the manager."""
+        self.hass = hass
+        self.entry = entry
+        options = {**entry.data, **entry.options}
+        self.registry = SpoolRegistry(
+            hass, float(options.get(CONF_LOW_THRESHOLD, DEFAULT_LOW_THRESHOLD))
+        )
+        self.allow_writes: bool = bool(options.get(CONF_ALLOW_WRITES, True))
+        self.spoolman_url: str | None = options.get(CONF_SPOOLMAN_URL) or None
+        self.enabled_adapters = [
+            cls.key
+            for cls in ADAPTER_CLASSES
+            if options.get(f"{CONF_ADAPTER_PREFIX}{cls.key}", True)
+        ]
+        self.adapters: dict[str, Adapter] = {}
+        self.spoolman: SpoolmanMirror | None = None
+        self.version = "0.0.0"
+        self._last_slots: str | None = None
+        self._refresh_pending = False
+        self._unsubs: list[Callable[[], None]] = []
+        self._bound_tasks: set[asyncio.Task[None]] = set()
+        # Spools whose device Home Assistant is removing itself (device page delete).
+        self.devices_removed_by_ha: set[str] = set()
+
+    # ---------------------------------------------------------------- lifecycle
+
+    async def async_setup(self) -> None:
+        """Load the registry and start the adapters."""
+        integration = await async_get_integration(self.hass, DOMAIN)
+        self.version = str(integration.version or "0.0.0")
+        await self.registry.async_load()
+        self._unsubs.append(self.registry.async_add_listener(self._spool_changed))
+        for cls in ADAPTER_CLASSES:
+            if cls.key in self.enabled_adapters:
+                adapter = cls(self.hass, self)
+                self.adapters[cls.key] = adapter
+                await adapter.async_setup()
+        self._remove_stale_devices()
+        self._refresh()
+        # Apps subscribed before a reload get a fresh snapshot.
+        self._send(self.snapshot())
+        if self.spoolman_url:
+            self.spoolman = SpoolmanMirror(self.hass, self, self.spoolman_url)
+            self.spoolman.async_start()
+
+    async def async_unload(self) -> None:
+        """Stop everything and save."""
+        for unsub in self._unsubs:
+            unsub()
+        self._unsubs.clear()
+        for adapter in self.adapters.values():
+            adapter.async_shutdown()
+        if self.spoolman:
+            self.spoolman.async_stop()
+        for task in list(self._bound_tasks):
+            task.cancel()
+        await self.registry.async_save_now()
+
+    @staticmethod
+    def now_iso() -> str:
+        """Return now as an ISO string."""
+        return dt_util.utcnow().isoformat()
+
+    # -------------------------------------------------------------------- info
+
+    def info(self) -> dict[str, Any]:
+        """Return the respool/info payload."""
+        return {
+            "contract": CONTRACT_VERSION,
+            "version": self.version,
+            "adapters": [
+                {"key": a.key, "name": a.name, "ready": a.ready} for a in self.adapters.values()
+            ],
+            "spoolman": {"enabled": self.spoolman_url is not None, "url": self.spoolman_url},
+            "low_threshold_pct": self.registry.threshold_pct,
+        }
+
+    # ------------------------------------------------------------------- slots
+
+    def slots_map(self) -> dict[str, Slot]:
+        """Return every slot the adapters can see, by slot id."""
+        out: dict[str, Slot] = {}
+        for adapter in self.adapters.values():
+            try:
+                slots = adapter.slots()
+            except Exception:  # noqa: BLE001 - one adapter must not hide the others
+                LOGGER.exception("ReSpool %s adapter failed to list slots", adapter.key)
+                continue
+            for slot in slots:
+                out[slot.slot_id] = slot
+        return out
+
+    def public_slots(self) -> list[dict[str, Any]]:
+        """Return the contract slot list."""
+        result = []
+        for slot_id, slot in sorted(self.slots_map().items()):
+            occupant = self.registry.spool_in_slot(slot_id)
+            result.append(slot.public(occupant.id if occupant else None))
+        return result
+
+    @callback
+    def async_slots_changed(self) -> None:
+        """Adapters call this when slot data may have changed (coalesced)."""
+        if self._refresh_pending:
+            return
+        self._refresh_pending = True
+        self.hass.loop.call_soon(self._refresh)
+
+    @callback
+    def _refresh(self) -> None:
+        self._refresh_pending = False
+        slots = self.slots_map()
+        for slot, spool in self._reconcile(slots):
+            self._schedule_bound(slot, spool, "printer")
+        self._publish_slots()
+
+    def _reconcile(self, slots: dict[str, Slot]) -> list[tuple[Slot, SpoolEntry]]:
+        """Bind spools whose alias a printer reports; unbind emptied slots."""
+        registry = self.registry
+        bound: list[tuple[Slot, SpoolEntry]] = []
+        for slot in slots.values():
+            occupant = registry.spool_in_slot(slot.slot_id)
+            if slot.loaded is False:
+                if occupant is not None:
+                    LOGGER.debug("%s is empty; unbinding %s", slot.slot_id, occupant.id)
+                    registry.set_slot(occupant.id, None)
+                continue
+            if slot.loaded is not True:
+                continue
+            match = None
+            for key, value in slot.printer_key.items():
+                candidate = registry.find_by_alias(key, value)
+                if candidate is not None and not candidate.archived:
+                    match = candidate
+                    break
+            if match is not None:
+                if occupant is not None and occupant.id != match.id:
+                    registry.set_slot(occupant.id, None)
+                if match.slot_id != slot.slot_id:
+                    registry.set_slot(match.id, self._slot_binding(slot, "printer"))
+                    bound.append((slot, match))
+                continue
+            if occupant is None:
+                continue
+            source = (occupant.record.get("slot") or {}).get("source")
+            aliases = occupant.record.get("aliases") or {}
+            changed_reel = any(
+                key in aliases and aliases[key] != value for key, value in slot.printer_key.items()
+            )
+            if changed_reel or (source == "printer" and not slot.printer_key):
+                LOGGER.debug("%s holds a different reel; unbinding %s", slot.slot_id, occupant.id)
+                registry.set_slot(occupant.id, None)
+        return bound
+
+    def _slot_binding(self, slot: Slot, source: str, bound_at: str | None = None) -> dict[str, Any]:
+        return {
+            "printer": slot.printer,
+            "slot_id": slot.slot_id,
+            "label": slot.label,
+            "bound_at": bound_at or self.now_iso(),
+            "source": source,
+        }
+
+    def _schedule_bound(self, slot: Slot, spool: SpoolEntry, source: str) -> None:
+        adapter = self.adapters.get(slot.adapter)
+        if adapter is None:
+            return
+        task = self.hass.async_create_task(
+            adapter.async_spool_bound(slot, spool, source), eager_start=True
+        )
+        self._bound_tasks.add(task)
+        task.add_done_callback(self._bound_tasks.discard)
+
+    @callback
+    def _publish_slots(self) -> None:
+        slots = self.public_slots()
+        encoded = json.dumps(slots, sort_keys=True, default=str)
+        if encoded == self._last_slots:
+            return
+        self._last_slots = encoded
+        self._send({"kind": "slots", "slots": slots})
+
+    # ---------------------------------------------------------------- charging
+
+    def charge_slot(self, slot_id: str, grams: float, source: str) -> None:
+        """Charge grams to the spool in a slot; nothing if none is bound."""
+        if grams <= 0:
+            return
+        spool = self.registry.spool_in_slot(slot_id)
+        if spool is None or spool.archived:
+            LOGGER.debug(
+                "%.1f g used in %s, but no spool is bound; charged nothing", grams, slot_id
+            )
+            return
+        self.registry.consume(spool.id, round(grams, 3), source, slot_id)
+
+    def charge_slot_fraction(self, slot_id: str, fraction: float, source: str) -> None:
+        """Charge a fraction of the bound spool's full weight."""
+        spool = self.registry.spool_in_slot(slot_id)
+        if spool is None or fraction <= 0:
+            LOGGER.debug(
+                "%s dropped %.0f%%, no spool bound; charged nothing", slot_id, fraction * 100
+            )
+            return
+        self.charge_slot(slot_id, fraction * spool.full_g, source)
+
+    # --------------------------------------------------------------------- ops
+
+    async def async_apply(self, ops: list[Any], *, remember: bool = True) -> list[dict[str, Any]]:
+        """Apply ops in order; repeats of a remembered op id return the stored result."""
+        results = []
+        for op in ops:
+            op_id = op.get("op_id") if isinstance(op, dict) else None
+            if remember and isinstance(op_id, str) and (stored := self.registry.op_result(op_id)):
+                result = {key: value for key, value in stored.items() if key != "spool_id"}
+                spool_id = stored.get("spool_id")
+                if spool_id and spool_id in self.registry.spools:
+                    result["spool"] = self.registry.public(spool_id)
+                result["replayed"] = True
+                results.append(result)
+                continue
+            try:
+                if not isinstance(op, dict):
+                    raise RecordError("each op must be an object")
+                if remember and (not isinstance(op_id, str) or not op_id):
+                    raise RecordError("op_id is required")
+                result = await self._apply_one(op)
+            except RecordError as err:
+                result = {"op_id": op_id, "ok": False, "error": str(err)}
+            if remember and isinstance(op_id, str) and op_id:
+                stored = {key: value for key, value in result.items() if key != "spool"}
+                if result.get("spool"):
+                    stored["spool_id"] = result["spool"]["id"]
+                self.registry.remember_op(op_id, stored)
+            results.append(result)
+        return results
+
+    async def _apply_one(self, op: dict[str, Any]) -> dict[str, Any]:
+        op_type = op.get("type")
+        result: dict[str, Any] = {"op_id": op.get("op_id"), "ok": True, "error": None}
+        registry = self.registry
+        if op_type == "upsert":
+            entry, created = registry.upsert(op.get("spool"))
+            result["created"] = created
+            self._refresh()
+            spool_id = entry.id
+        elif op_type == "measure":
+            entry, applied = registry.measure(
+                op.get("id"), op.get("measured_g"), op.get("measured_at")
+            )
+            if not applied:
+                result["note"] = "An equal or newer measurement is already recorded; kept it."
+            spool_id = entry.id
+        elif op_type == "assign":
+            entry, extra = await self.async_assign(
+                op.get("id"), op.get("slot_id"), source="app", bound_at=op.get("bound_at")
+            )
+            result.update(extra)
+            spool_id = entry.id
+        elif op_type == "unassign":
+            entry = registry.get(op.get("id"))
+            if entry.slot_id is not None:
+                registry.set_slot(entry.id, None)
+                self._publish_slots()
+            spool_id = entry.id
+        elif op_type == "consume":
+            entry = registry.get(op.get("id"))
+            source = op.get("source") or "app"
+            if not isinstance(source, str):
+                raise RecordError("source must be a string")
+            entry = registry.consume(entry.id, op.get("grams"), source, entry.slot_id)
+            spool_id = entry.id
+        elif op_type == "archive":
+            archived_at = op["archived_at"] if "archived_at" in op else self.now_iso()
+            entry = registry.archive(op.get("id"), archived_at)
+            self._publish_slots()
+            spool_id = entry.id
+        elif op_type == "delete":
+            deleted = registry.delete(op.get("id"))
+            self._publish_slots()
+            result["id"] = deleted
+            return result
+        else:
+            raise RecordError(f"unknown op type {op_type!r}; expected one of {', '.join(OP_TYPES)}")
+        result["spool"] = registry.public(spool_id)
+        return result
+
+    async def async_assign(
+        self,
+        spool_id: Any,
+        slot_id: Any,
+        *,
+        source: str = "app",
+        bound_at: Any = None,
+    ) -> tuple[SpoolEntry, dict[str, Any]]:
+        """Bind a spool to a slot and write the slot where allowed."""
+        entry = self.registry.get(spool_id)
+        if entry.archived:
+            raise RecordError("the spool is archived; restore it first")
+        if not isinstance(slot_id, str):
+            raise RecordError("slot_id is required")
+        slot = self.slots_map().get(slot_id)
+        if slot is None:
+            raise RecordError(f"unknown slot {slot_id}")
+        when = parse_time(bound_at, "bound_at") if bound_at else dt_util.utcnow()
+        extra: dict[str, Any] = {}
+        current = entry.record.get("slot") or {}
+        if current.get("bound_at") and parse_time(current["bound_at"]) > when:
+            extra["note"] = "A newer binding exists for this spool; kept it."
+            return entry, extra
+        occupant = self.registry.spool_in_slot(slot_id)
+        if occupant is not None and occupant.id != entry.id:
+            occupant_at = (occupant.record.get("slot") or {}).get("bound_at")
+            if occupant_at and parse_time(occupant_at) > when:
+                extra["note"] = "A newer binding exists for this slot; kept it."
+                return entry, extra
+            self.registry.set_slot(occupant.id, None)
+        self.registry.set_slot(entry.id, self._slot_binding(slot, source, when.isoformat()))
+        adapter = self.adapters.get(slot.adapter)
+        if source == "app" and adapter is not None:
+            if slot.can_write:
+                extra["write"] = await self._write(adapter, slot, entry)
+            else:
+                extra["write"] = {"ok": False, "skipped": True, "note": slot.write_note}
+        if adapter is not None:
+            try:
+                await adapter.async_spool_bound(slot, entry, source)
+            except Exception:  # noqa: BLE001 - a sync hook must not fail the bind
+                LOGGER.exception("ReSpool %s adapter failed after binding", adapter.key)
+        self._publish_slots()
+        return entry, extra
+
+    async def _write(self, adapter: Adapter, slot: Slot, entry: SpoolEntry) -> dict[str, Any]:
+        try:
+            async with asyncio.timeout(WRITE_TIMEOUT):
+                note = await adapter.async_write_slot(slot, entry)
+        except WriteError as err:
+            self.async_write_refused(adapter, slot.printer, str(err))
+            return {"ok": False, "error": str(err)}
+        except TimeoutError:
+            message = "The printer integration did not answer in time."
+            self.async_write_refused(adapter, slot.printer, message)
+            return {"ok": False, "error": message}
+        self.async_write_ok(adapter)
+        return {"ok": True, "note": note}
+
+    # ----------------------------------------------------------------- repairs
+
+    @callback
+    def async_write_refused(self, adapter: Adapter, printer: str | None, error: str) -> None:
+        """Raise a repair issue for a refused write."""
+        LOGGER.warning("ReSpool could not write to %s (%s): %s", printer, adapter.name, error)
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            ISSUE_WRITE_REFUSED.format(adapter.key),
+            is_fixable=False,
+            is_persistent=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="write_refused",
+            translation_placeholders={
+                "adapter": adapter.name,
+                "printer": printer or adapter.name,
+                "error": error[:200],
+            },
+        )
+
+    @callback
+    def async_write_ok(self, adapter: Adapter) -> None:
+        """Clear a refused-write issue."""
+        ir.async_delete_issue(self.hass, DOMAIN, ISSUE_WRITE_REFUSED.format(adapter.key))
+
+    # ---------------------------------------------------------- subscriptions
+
+    def snapshot(self) -> dict[str, Any]:
+        """Return the snapshot message."""
+        return {
+            "kind": "snapshot",
+            "spools": self.registry.records(include_archived=True),
+            "slots": self.public_slots(),
+        }
+
+    def _send(self, message: dict[str, Any]) -> None:
+        for send in list(subscribers(self.hass)):
+            try:
+                send(message)
+            except Exception:  # noqa: BLE001 - a broken socket must not stop the others
+                LOGGER.exception("Could not send a ReSpool update")
+
+    @callback
+    def _spool_changed(self, kind: str, spool_id: str) -> None:
+        if kind == "removed":
+            self._send({"kind": "removed", "id": spool_id})
+            self._remove_device(spool_id)
+        else:
+            self._send({"kind": "spool", "spool": self.registry.public(spool_id)})
+            self._update_device(spool_id)
+        self._publish_slots()
+
+    # ----------------------------------------------------------------- devices
+
+    def _update_device(self, spool_id: str) -> None:
+        dev_reg = dr.async_get(self.hass)
+        device = dev_reg.async_get_device_by_identifier((DOMAIN, spool_id), self.entry.entry_id)
+        entry = self.registry.spools.get(spool_id)
+        if device is None or entry is None:
+            return
+        if device.name != entry.display_name or device.model != entry.model:
+            dev_reg.async_update_device(device.id, name=entry.display_name, model=entry.model)
+
+    def _remove_device(self, spool_id: str) -> None:
+        if spool_id in self.devices_removed_by_ha:
+            self.devices_removed_by_ha.discard(spool_id)
+            return
+        dev_reg = dr.async_get(self.hass)
+        device = dev_reg.async_get_device_by_identifier((DOMAIN, spool_id), self.entry.entry_id)
+        if device is not None:
+            dev_reg.async_update_device(device.id, remove_config_entry_id=self.entry.entry_id)
+
+    def _remove_stale_devices(self) -> None:
+        """Remove devices of spools deleted while ReSpool was not running."""
+        dev_reg = dr.async_get(self.hass)
+        keep = {totals_identifier(self.entry.entry_id)} | {
+            (DOMAIN, spool_id) for spool_id in self.registry.spools
+        }
+        for device in dr.async_entries_for_config_entry(dev_reg, self.entry.entry_id):
+            if not device.identifiers & keep:
+                dev_reg.async_update_device(device.id, remove_config_entry_id=self.entry.entry_id)
+
+    # ----------------------------------------------------------- diagnostics
+
+    def diagnostics(self) -> dict[str, Any]:
+        """Return manager details for diagnostics."""
+        return {
+            "version": self.version,
+            "allow_writes": self.allow_writes,
+            "threshold_pct": self.registry.threshold_pct,
+            "spoolman_url": url_host(self.spoolman_url),
+            "adapters": {key: a.diagnostics() for key, a in self.adapters.items()},
+            "spoolman": self.spoolman.diagnostics() if self.spoolman else None,
+            "op_log_size": self.registry.op_count,
+            "subscribers": len(subscribers(self.hass)),
+        }
+
+    # ------------------------------------------------------------ manual slots
+
+    def add_manual_slot(self, name: str, printer: str | None) -> dict[str, Any]:
+        """Create a manual slot and return it."""
+        if ADAPTER_MANUAL not in self.adapters:
+            raise RecordError("the manual adapter is turned off in ReSpool's options")
+        key = self.registry.add_manual_slot(name, printer)
+        self._publish_slots()
+        slot_id = f"{ADAPTER_MANUAL}:{key}:manual:0:0"
+        return self.slots_map()[slot_id].public(None)
+
+    def remove_manual_slot(self, slot_id: str) -> None:
+        """Remove a manual slot and unbind its spool."""
+        parts = slot_id.split(":") if isinstance(slot_id, str) else []
+        if len(parts) != 5 or parts[0] != ADAPTER_MANUAL:
+            raise RecordError(f"{slot_id} is not a manual slot")
+        self.registry.remove_manual_slot(parts[1])
+        if occupant := self.registry.spool_in_slot(slot_id):
+            self.registry.set_slot(occupant.id, None)
+        self._publish_slots()
+
+
+def check_spool_id(value: Any) -> str:
+    """Validate a spool id for actions."""
+    return normalise_id(value)
