@@ -175,6 +175,24 @@ async def test_diagnostics_snapshot_has_the_fixture_shape(
     printer = add_anycubic(hass)
     hass.states.async_set("sensor.ender3_filament_used", "1", {"unit_of_measurement": "g"})
     hass.states.async_set("sensor.unrelated", "1")
+    # A printer integration's camera, and a sensor with a picture and a serial:
+    # none of that may reach a file people post on GitHub.
+    camera = er.async_get(hass).async_get_or_create(
+        "camera", "anycubic_cloud", "A4E88D000001-camera", device_id=printer.printer_device.id
+    )
+    hass.states.async_set(
+        camera.entity_id,
+        "idle",
+        {"access_token": "secret", "entity_picture": "/api/camera_proxy/x?token=secret"},
+    )
+    picture = er.async_get(hass).async_get_or_create(
+        "sensor", "anycubic_cloud", "A4E88D000001-job_preview", device_id=printer.printer_device.id
+    )
+    hass.states.async_set(
+        picture.entity_id,
+        "ok",
+        {"entity_picture": "/api/image_proxy/x?token=secret", "serial_number": "SN123"},
+    )
     entry = MockConfigEntry(
         domain=DOMAIN,
         title="ReSpool",
@@ -228,3 +246,9 @@ async def test_diagnostics_snapshot_has_the_fixture_shape(
     assert "sensor.unrelated" not in state_ids
     slot_state = next(s for s in snapshot["states"] if s["entity_id"] == entity["entity_id"])
     assert slot_state["attributes"]["sku"] == "AHPLGY-106-A30001"
+    assert camera.entity_id not in state_ids
+    assert camera.entity_id not in {e["entity_id"] for e in snapshot["entities"]}
+    preview = next(s for s in snapshot["states"] if s["entity_id"] == picture.entity_id)
+    assert "entity_picture" not in preview["attributes"]
+    assert preview["attributes"]["serial_number"] == "**REDACTED**"
+    assert "secret" not in str(data)

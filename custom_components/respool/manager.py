@@ -45,6 +45,12 @@ def totals_identifier(entry_id: str) -> tuple[str, str]:
     return (DOMAIN, f"{entry_id}_totals")
 
 
+# What a field report snapshot keeps (docs/FIELD_REPORTS.md): the domains
+# adapters read, without the attributes that can carry a credential.
+SNAPSHOT_DOMAINS = frozenset({"sensor", "binary_sensor", "number", "select", "text", "switch"})
+SNAPSHOT_DROP = frozenset({"entity_picture", "access_token"})
+
+
 class RespoolManager:
     """Runs one ReSpool config entry."""
 
@@ -548,6 +554,10 @@ class RespoolManager:
         device_ids: set[str] = set()
         for entry in sorted(ent_reg.entities.values(), key=lambda e: e.entity_id):
             state = self.hass.states.get(entry.entity_id)
+            # Only the kinds of entity an adapter reads: never a camera or an
+            # image, whose picture URL carries an access token.
+            if entry.domain not in SNAPSHOT_DOMAINS:
+                continue
             if not (
                 entry.platform in platforms
                 or entry.entity_id in followed
@@ -585,12 +595,15 @@ class RespoolManager:
                 pending.append(device.via_device_id)
         states = []
         for entity_id in sorted(entity_ids | followed):
+            if entity_id.split(".", 1)[0] not in SNAPSHOT_DOMAINS:
+                continue
             if (state := self.hass.states.get(entity_id)) is not None:
+                attributes = {k: v for k, v in state.attributes.items() if k not in SNAPSHOT_DROP}
                 states.append(
                     {
                         "entity_id": entity_id,
                         "state": state.state,
-                        "attributes": dict(state.attributes),
+                        "attributes": attributes,
                     }
                 )
         # Parents first, so a replay can create them in order.

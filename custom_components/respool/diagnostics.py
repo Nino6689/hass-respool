@@ -21,6 +21,13 @@ TO_REDACT = {
     "creality_serial",
     "access_token",
     "token",
+    "entity_picture",
+    "password",
+    "serial",
+    "serial_number",
+    "ip_address",
+    "mac",
+    "mac_address",
 }
 
 
