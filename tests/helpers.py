@@ -43,6 +43,7 @@ class FakePrinter:
     printer_device: dr.DeviceEntry
     unit_devices: list[dr.DeviceEntry] = field(default_factory=list)
     entities: dict[str, str] = field(default_factory=dict)  # key -> entity_id
+    devices: dict[str, dr.DeviceEntry] = field(default_factory=dict)
 
 
 def add_entity(
@@ -103,6 +104,7 @@ def add_anycubic(
         via_device_id=printer_device.id,
     )
     printer = FakePrinter(config_entry, printer_device, [ace])
+    printer.devices = {"printer": printer_device, "ace": ace}
     for item in fixture["states"]:
         if not item["key"].startswith("ace_slot_"):
             continue
@@ -136,6 +138,52 @@ def add_anycubic(
                 translation_key=key,
             )
     return printer
+
+
+def add_from_fixture(hass: HomeAssistant, name: str, *, mark_loaded: bool = True) -> FakePrinter:
+    """Add a fake printer integration from a fixture with devices and entities."""
+    fixture = load_fixture(name)
+    platform = fixture["platform"]
+    config_entry = MockConfigEntry(domain=platform, title=platform)
+    config_entry.add_to_hass(hass)
+    if mark_loaded:
+        hass.config.components.add(platform)
+    dev_reg = dr.async_get(hass)
+    devices: dict[str, dr.DeviceEntry] = {}
+    for key, spec in fixture["devices"].items():
+        via = devices[spec["via"]].id if spec.get("via") else None
+        devices[key] = dev_reg.async_get_or_create(
+            config_entry_id=config_entry.entry_id,
+            identifiers={(platform, spec["identifier"])},
+            name=spec["name"],
+            model=spec.get("model"),
+            via_device_id=via,
+        )
+    printer = FakePrinter(config_entry, devices["printer"], list(devices.values()))
+    printer.devices = devices
+    for item in fixture["entities"]:
+        add_entity(
+            hass,
+            printer,
+            domain=item["domain"],
+            platform=platform,
+            unique_id=item["unique_id"],
+            key=item["key"],
+            entity_id=item["entity_id"],
+            state=item["state"],
+            attributes=item["attributes"],
+            device=devices[item["device"]],
+            translation_key=item.get("translation_key"),
+        )
+    return printer
+
+
+def set_state(hass: HomeAssistant, entity_id: str, state: str, **attrs: Any) -> None:
+    """Change a state, keeping existing attributes unless overridden."""
+    current = hass.states.get(entity_id)
+    attributes = dict(current.attributes) if current else {}
+    attributes.update(attrs)
+    hass.states.async_set(entity_id, state, attributes)
 
 
 SPOOL_ID = "6f1c1d1e-6b1a-5a4c-9c55-2a1d3f4e5a6b"

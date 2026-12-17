@@ -181,7 +181,9 @@ class SpoolEntry:
 
     @property
     def consumed_g(self) -> float:
-        """Return grams charged after measured_at."""
+        """Return grams charged after measured_at (all usage when never measured)."""
+        if not self.measured:
+            return sum(item["g"] for item in self.usage)
         since = self.measured_at
         return sum(item["g"] for item in self.usage if parse_time(item["at"]) > since)
 
@@ -241,6 +243,8 @@ class SpoolEntry:
 
     def prune_usage(self) -> None:
         """Drop usage at or before measured_at: it no longer affects remaining."""
+        if not self.measured:
+            return
         since = self.measured_at
         self.usage = [item for item in self.usage if parse_time(item["at"]) > since]
 

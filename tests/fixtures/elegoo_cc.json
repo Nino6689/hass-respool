@@ -1,0 +1,184 @@
+{
+ "_source": "danielcherubini/elegoo-homeassistant main 88847ec315117877e1b205144574ec226df469de: unique_id coordinator.py#L396-398; a{n}_grams definitions.py#L1382-1398 with attributes from #L1303-1337; Canvas sensors definitions.py#L1224-1272; print_status definitions.py#L486-505. Values are synthetic.",
+ "platform": "elegoo_printer",
+ "devices": {
+  "printer": {
+   "identifier": "MAINBOARD0001",
+   "name": "Centauri Carbon",
+   "model": "Centauri Carbon"
+  }
+ },
+ "entities": [
+  {
+   "domain": "sensor",
+   "unique_id": "MAINBOARD0001_a1_grams",
+   "device": "printer",
+   "key": "a1_grams",
+   "entity_id": "sensor.centauri_carbon_a1_grams",
+   "state": "unknown",
+   "attributes": {
+    "unit_of_measurement": "g",
+    "print_result": null,
+    "usage": null
+   }
+  },
+  {
+   "domain": "sensor",
+   "unique_id": "MAINBOARD0001_a1_attributes",
+   "device": "printer",
+   "key": "a1_attributes",
+   "entity_id": "sensor.centauri_carbon_a1_attributes",
+   "state": "PLA",
+   "attributes": {
+    "brand": "ELEGOO",
+    "source": "canvas",
+    "diameter": 1.75,
+    "nozzle_temp_range": "190-230\u00b0C",
+    "bed_temp_range": null,
+    "enabled": true
+   }
+  },
+  {
+   "domain": "sensor",
+   "unique_id": "MAINBOARD0001_a1_color",
+   "device": "printer",
+   "key": "a1_color",
+   "entity_id": "sensor.centauri_carbon_a1_color",
+   "state": "#FF0000",
+   "attributes": {}
+  },
+  {
+   "domain": "sensor",
+   "unique_id": "MAINBOARD0001_a2_grams",
+   "device": "printer",
+   "key": "a2_grams",
+   "entity_id": "sensor.centauri_carbon_a2_grams",
+   "state": "unknown",
+   "attributes": {
+    "unit_of_measurement": "g",
+    "print_result": null,
+    "usage": null
+   }
+  },
+  {
+   "domain": "sensor",
+   "unique_id": "MAINBOARD0001_a2_attributes",
+   "device": "printer",
+   "key": "a2_attributes",
+   "entity_id": "sensor.centauri_carbon_a2_attributes",
+   "state": "PETG",
+   "attributes": {
+    "brand": "ELEGOO",
+    "source": "canvas",
+    "diameter": 1.75,
+    "nozzle_temp_range": "190-230\u00b0C",
+    "bed_temp_range": null,
+    "enabled": true
+   }
+  },
+  {
+   "domain": "sensor",
+   "unique_id": "MAINBOARD0001_a2_color",
+   "device": "printer",
+   "key": "a2_color",
+   "entity_id": "sensor.centauri_carbon_a2_color",
+   "state": "#00FF00",
+   "attributes": {}
+  },
+  {
+   "domain": "sensor",
+   "unique_id": "MAINBOARD0001_a3_grams",
+   "device": "printer",
+   "key": "a3_grams",
+   "entity_id": "sensor.centauri_carbon_a3_grams",
+   "state": "unknown",
+   "attributes": {
+    "unit_of_measurement": "g",
+    "print_result": null,
+    "usage": null
+   }
+  },
+  {
+   "domain": "sensor",
+   "unique_id": "MAINBOARD0001_a3_attributes",
+   "device": "printer",
+   "key": "a3_attributes",
+   "entity_id": "sensor.centauri_carbon_a3_attributes",
+   "state": "PLA",
+   "attributes": {
+    "brand": "ELEGOO",
+    "source": "canvas",
+    "diameter": 1.75,
+    "nozzle_temp_range": "190-230\u00b0C",
+    "bed_temp_range": null,
+    "enabled": true
+   }
+  },
+  {
+   "domain": "sensor",
+   "unique_id": "MAINBOARD0001_a3_color",
+   "device": "printer",
+   "key": "a3_color",
+   "entity_id": "sensor.centauri_carbon_a3_color",
+   "state": "#0000FF",
+   "attributes": {}
+  },
+  {
+   "domain": "sensor",
+   "unique_id": "MAINBOARD0001_a4_grams",
+   "device": "printer",
+   "key": "a4_grams",
+   "entity_id": "sensor.centauri_carbon_a4_grams",
+   "state": "unknown",
+   "attributes": {
+    "unit_of_measurement": "g",
+    "print_result": null,
+    "usage": null
+   }
+  },
+  {
+   "domain": "sensor",
+   "unique_id": "MAINBOARD0001_a4_attributes",
+   "device": "printer",
+   "key": "a4_attributes",
+   "entity_id": "sensor.centauri_carbon_a4_attributes",
+   "state": "PLA",
+   "attributes": {
+    "brand": "ELEGOO",
+    "source": "canvas",
+    "diameter": 1.75,
+    "nozzle_temp_range": "190-230\u00b0C",
+    "bed_temp_range": null,
+    "enabled": false
+   }
+  },
+  {
+   "domain": "sensor",
+   "unique_id": "MAINBOARD0001_a4_color",
+   "device": "printer",
+   "key": "a4_color",
+   "entity_id": "sensor.centauri_carbon_a4_color",
+   "state": "#FFFFFF",
+   "attributes": {}
+  },
+  {
+   "domain": "sensor",
+   "unique_id": "MAINBOARD0001_active_tray_id",
+   "device": "printer",
+   "key": "active_tray",
+   "entity_id": "sensor.centauri_carbon_active_tray_id",
+   "state": "unknown",
+   "attributes": {}
+  },
+  {
+   "domain": "sensor",
+   "unique_id": "MAINBOARD0001_print_status",
+   "translation_key": "print_status",
+   "device": "printer",
+   "key": "print_status",
+   "entity_id": "sensor.centauri_carbon_print_status",
+   "state": "idle",
+   "attributes": {}
+  }
+ ]
+}

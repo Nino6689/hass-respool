@@ -1,0 +1,35 @@
+{
+ "_source": "home-assistant/core dev 3d2f299b7b6c2188e3a7d354378d8fda4ceab6d2 homeassistant/components/prusalink/sensor.py#L59-242, unique_id #L279. Values are synthetic.",
+ "platform": "prusalink",
+ "devices": {
+  "printer": {
+   "identifier": "01KPRUSAENTRY",
+   "name": "Core One",
+   "model": "Core One"
+  }
+ },
+ "entities": [
+  {
+   "domain": "sensor",
+   "unique_id": "01KPRUSAENTRY_printer.telemetry.material",
+   "translation_key": "material",
+   "device": "printer",
+   "key": "material",
+   "entity_id": "sensor.core_one_material",
+   "state": "PETG",
+   "attributes": {}
+  },
+  {
+   "domain": "sensor",
+   "unique_id": "01KPRUSAENTRY_job.progress",
+   "translation_key": "progress",
+   "device": "printer",
+   "key": "progress",
+   "entity_id": "sensor.core_one_progress",
+   "state": "0",
+   "attributes": {
+    "unit_of_measurement": "%"
+   }
+  }
+ ]
+}

@@ -271,7 +271,10 @@ class SpoolRegistry:
         grams = as_number(measured_g, "measured_g", minimum=0)
         if grams is None:
             raise RecordError("measured_g is required")
-        at = parse_time(measured_at, "measured_at") if measured_at else dt_util.utcnow()
+        now = dt_util.utcnow()
+        at = parse_time(measured_at, "measured_at") if measured_at else now
+        # A phone clock running ahead would hide the next usage; clamp to now.
+        at = min(at, now)
         if (
             entry.measured
             and entry.record.get("measured_at")

@@ -96,7 +96,7 @@ class FilamentToBuyList(TotalsEntity, TodoListEntity):
     def _to_store(item: TodoItem) -> dict[str, Any]:
         return {
             "summary": item.summary or "",
-            "status": item.status.value if item.status else TODO_NEEDS_ACTION,
+            "status": TodoItemStatus(item.status).value if item.status else TODO_NEEDS_ACTION,
             "description": item.description,
             "due": _due_to_store(item.due),
         }
