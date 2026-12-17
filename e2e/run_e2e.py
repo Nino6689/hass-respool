@@ -205,6 +205,22 @@ async def connect(session: aiohttp.ClientSession, token: str) -> Client:
     return Client(ws)
 
 
+async def keep_http_config(session: aiohttp.ClientSession, token: str) -> None:
+    """Confirm the test port so Home Assistant keeps it.
+
+    From 2026.10 the `http:` YAML moves into storage as a trial config.
+    Unless it is confirmed within five minutes Home Assistant goes back to
+    port 8123 and restarts, which ends any run that takes longer. Older
+    versions have no such command; nothing to confirm is fine too.
+    """
+    client = await connect(session, token)
+    try:
+        await client.call("http/config/promote")
+    finally:
+        client.reader.cancel()
+        await client.ws.close()
+
+
 def summarise(delta: dict[str, Any]) -> dict[str, Any]:
     """Shorten a respool/subscribe message for the log."""
     if delta["kind"] == "spool":
@@ -399,6 +415,7 @@ async def main(config: Path) -> None:
         async with aiohttp.ClientSession() as session:
             await wait_up(session)
             token = await login(session, password)
+            await keep_http_config(session, token)
             log("Home Assistant up; logged in as a throwaway user")
             result = await phase_one(session, token)
         stop(process)
