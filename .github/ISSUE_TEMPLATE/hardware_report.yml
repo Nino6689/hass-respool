@@ -1,0 +1,54 @@
+name: Hardware report
+description: You tried a ReSpool tag or adapter on a real printer. Thank you!
+title: "[Hardware] <printer> + <tag format>"
+labels: ["hardware report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Reports from real printers are what turn "written to spec" into "confirmed". Worked or not, both help.
+  - type: input
+    id: printer
+    attributes:
+      label: Printer and filament unit
+      placeholder: "e.g. Elegoo Centauri Carbon 2 + Canvas, firmware 1.2.3"
+    validations:
+      required: true
+  - type: dropdown
+    id: format
+    attributes:
+      label: Tag format written by the app
+      options:
+        - Anycubic ACE
+        - Elegoo Canvas
+        - OpenPrintTag (Prusa)
+        - Qidi Box
+        - Creality CFS (experimental)
+        - TigerTag
+        - OpenTag3D
+        - OpenSpool
+        - Not a tag test (Home Assistant adapter only)
+    validations:
+      required: true
+  - type: input
+    id: tag
+    attributes:
+      label: Tag used
+      placeholder: "e.g. NTAG215 sticker, ICODE SLIX2, MIFARE Classic 1K"
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and ReSpool version
+      placeholder: "e.g. iPhone 15, ReSpool 1.3.0 (22)"
+  - type: textarea
+    id: result
+    attributes:
+      label: What the printer showed
+      description: Material, colour, brand and temperatures as the printer displayed them. A photo of the printer screen helps a lot.
+    validations:
+      required: true
+  - type: textarea
+    id: ha
+    attributes:
+      label: Home Assistant (optional)
+      description: Did the slot show up in ReSpool, and did a print's usage reach the right spool? Diagnostics from the ReSpool integration are welcome (tag UIDs are removed).
