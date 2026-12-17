@@ -91,7 +91,14 @@ def prepare(config: Path) -> str:
 def start(config: Path) -> subprocess.Popen[bytes]:
     """Start Home Assistant."""
     return subprocess.Popen(
-        [str(HASS), "-c", str(config), "--log-file", str(config / "e2e.log")],
+        [
+            sys.executable,
+            str(Path(__file__).with_name("hass_safe.py")),
+            "-c",
+            str(config),
+            "--log-file",
+            str(config / "e2e.log"),
+        ],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
