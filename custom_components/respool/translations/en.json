@@ -36,6 +36,7 @@
           "adapter_creality": "Creality CFS",
           "adapter_elegoo": "Elegoo",
           "adapter_prusalink": "PrusaLink",
+          "adapter_moonraker": "Moonraker (Klipper)",
           "adapter_manual": "Manual slots"
         },
         "data_description": {
@@ -47,6 +48,7 @@
           "adapter_creality": "Read CFS slots from the Creality integration (ha_creality_ws). Not tested on a printer.",
           "adapter_elegoo": "Read Canvas trays and per-print grams from the Elegoo integration. Not tested on a printer.",
           "adapter_prusalink": "Show the loaded material of PrusaLink printers. PrusaLink reports no filament use.",
+          "adapter_moonraker": "One active spool per Klipper printer from the Moonraker integration. Each print's filament use is charged to the spool you assign. Not tested on a printer.",
           "adapter_manual": "Named slots you create for printers Home Assistant can't see."
         }
       }

@@ -8,6 +8,7 @@ from .base import Adapter, EntityAdapter, WriteError
 from .creality import CrealityAdapter
 from .elegoo import ElegooAdapter
 from .manual import ManualAdapter
+from .moonraker import MoonrakerAdapter
 from .prusalink import PrusaLinkAdapter
 
 ADAPTER_CLASSES: tuple[type[Adapter], ...] = (
@@ -16,6 +17,7 @@ ADAPTER_CLASSES: tuple[type[Adapter], ...] = (
     CrealityAdapter,
     ElegooAdapter,
     PrusaLinkAdapter,
+    MoonrakerAdapter,
     ManualAdapter,
 )
 

@@ -1,0 +1,84 @@
+{
+ "_source": "marcolivierarsenault/moonraker-home-assistant main e20ac3a108d80d614714de7c07021b83561ca3a1 (= 1.15.1): unique_id sensor.py#L1220, device entity.py#L19-26, print_state sensor.py#L84-93 and const.py#L124-133, filament_used sensor.py#L215-225 (metres, per print), total_filament_used sensor.py#L809-820, spool_id sensor.py#L889-911. Values are synthetic; shapes follow that source.",
+ "platform": "moonraker",
+ "devices": {
+  "printer": {
+   "identifier": "01JMOONRAKER0000000000000",
+   "name": "Voron 2.4",
+   "model": "moonraker"
+  }
+ },
+ "entities": [
+  {
+   "domain": "sensor",
+   "unique_id": "01JMOONRAKER0000000000000_print_state",
+   "state": "standby",
+   "attributes": {
+    "device_class": "enum",
+    "options": [
+     "standby",
+     "printing",
+     "paused",
+     "complete",
+     "cancelled",
+     "error"
+    ],
+    "friendly_name": "Voron 2.4 Current Print State"
+   },
+   "device": "printer",
+   "key": "print_state",
+   "entity_id": "sensor.voron_2_4_current_print_state"
+  },
+  {
+   "domain": "sensor",
+   "unique_id": "01JMOONRAKER0000000000000_filament_used",
+   "state": "0.0",
+   "attributes": {
+    "unit_of_measurement": "m",
+    "icon": "mdi:tape-measure",
+    "friendly_name": "Voron 2.4 Filament Used"
+   },
+   "device": "printer",
+   "key": "filament_used",
+   "entity_id": "sensor.voron_2_4_filament_used"
+  },
+  {
+   "domain": "sensor",
+   "unique_id": "01JMOONRAKER0000000000000_total_filament_used",
+   "state": "1234.56",
+   "attributes": {
+    "unit_of_measurement": "m",
+    "state_class": "total_increasing",
+    "icon": "mdi:clock-outline",
+    "friendly_name": "Voron 2.4 Totals Filament Used"
+   },
+   "device": "printer",
+   "key": "total_filament_used",
+   "entity_id": "sensor.voron_2_4_totals_filament_used"
+  },
+  {
+   "domain": "sensor",
+   "unique_id": "01JMOONRAKER0000000000000_progress",
+   "state": "0.0",
+   "attributes": {
+    "unit_of_measurement": "%",
+    "icon": "mdi:percent",
+    "friendly_name": "Voron 2.4 Progress"
+   },
+   "device": "printer",
+   "key": "progress",
+   "entity_id": "sensor.voron_2_4_progress"
+  },
+  {
+   "domain": "sensor",
+   "unique_id": "01JMOONRAKER0000000000000_spool_id",
+   "state": "unknown",
+   "attributes": {
+    "friendly_name": "Voron 2.4 Spool ID"
+   },
+   "device": "printer",
+   "key": "spool_id",
+   "entity_id": "sensor.voron_2_4_spool_id"
+  }
+ ]
+}

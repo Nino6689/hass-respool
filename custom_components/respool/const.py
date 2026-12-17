@@ -39,6 +39,7 @@ ADAPTER_BAMBU: Final = "bambu"
 ADAPTER_CREALITY: Final = "creality"
 ADAPTER_ELEGOO: Final = "elegoo"
 ADAPTER_PRUSALINK: Final = "prusalink"
+ADAPTER_MOONRAKER: Final = "moonraker"
 ADAPTER_MANUAL: Final = "manual"
 
 ADAPTER_KEYS: Final = (
@@ -47,6 +48,7 @@ ADAPTER_KEYS: Final = (
     ADAPTER_CREALITY,
     ADAPTER_ELEGOO,
     ADAPTER_PRUSALINK,
+    ADAPTER_MOONRAKER,
     ADAPTER_MANUAL,
 )
 
