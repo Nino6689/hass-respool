@@ -1,0 +1,115 @@
+{
+ "_source": "Synthetic: a fictitious integration `acme_printer` that follows docs/SLOT_CONTRACT.md version 1. A box device sits under the printer device; slot 1 counts grams in an attribute, slot 2 names a used-grams sensor, slot 3 is empty, slot 4 is offline.",
+ "platform": "acme_printer",
+ "devices": {
+  "printer": {
+   "identifier": "X1-0001",
+   "name": "Acme X1",
+   "model": "X1"
+  },
+  "box": {
+   "identifier": "X1-0001-box1",
+   "name": "Acme X1 Box",
+   "model": "Box",
+   "via": "printer"
+  }
+ },
+ "entities": [
+  {
+   "domain": "sensor",
+   "unique_id": "X1-0001-box1-slot1",
+   "state": "PLA",
+   "attributes": {
+    "respool_slot_contract": 1,
+    "slot": 1,
+    "unit": "Box 1",
+    "loaded": true,
+    "material": "PLA",
+    "color_hex": "#2196f3",
+    "tag_uid": "04:A1:B2:C3:D4:E5:F6",
+    "remaining_pct": 63,
+    "remaining_g": 630.0,
+    "filament_used_g": 412.5,
+    "friendly_name": "Acme X1 Box slot 1"
+   },
+   "device": "box",
+   "key": "box_slot_1",
+   "entity_id": "sensor.acme_x1_box_slot_1"
+  },
+  {
+   "domain": "sensor",
+   "unique_id": "X1-0001-box1-slot2",
+   "state": "PETG",
+   "attributes": {
+    "respool_slot_contract": 1,
+    "slot": 2,
+    "unit": "Box 1",
+    "loaded": true,
+    "material": "PETG",
+    "colors_hex": [
+     "#FFFFFF",
+     "#000000"
+    ],
+    "sku": "AHPEBW-102-A7F3C2",
+    "filament_used_entity": "sensor.acme_x1_box_slot_2_used",
+    "friendly_name": "Acme X1 Box slot 2"
+   },
+   "device": "box",
+   "key": "box_slot_2",
+   "entity_id": "sensor.acme_x1_box_slot_2"
+  },
+  {
+   "domain": "sensor",
+   "unique_id": "X1-0001-box1-slot2-used",
+   "state": "100.0",
+   "attributes": {
+    "unit_of_measurement": "g",
+    "state_class": "total_increasing",
+    "device_class": "weight",
+    "friendly_name": "Acme X1 Box slot 2 used"
+   },
+   "device": "box",
+   "key": "box_slot_2_used",
+   "entity_id": "sensor.acme_x1_box_slot_2_used"
+  },
+  {
+   "domain": "sensor",
+   "unique_id": "X1-0001-box1-slot3",
+   "state": "Empty",
+   "attributes": {
+    "respool_slot_contract": 1,
+    "slot": 3,
+    "loaded": false,
+    "filament_used_g": 0,
+    "friendly_name": "Acme X1 Box slot 3"
+   },
+   "device": "box",
+   "key": "box_slot_3",
+   "entity_id": "sensor.acme_x1_box_slot_3"
+  },
+  {
+   "domain": "sensor",
+   "unique_id": "X1-0001-box1-slot4",
+   "state": "unavailable",
+   "attributes": {
+    "respool_slot_contract": 1,
+    "slot": 4,
+    "friendly_name": "Acme X1 Box slot 4"
+   },
+   "device": "box",
+   "key": "box_slot_4",
+   "entity_id": "sensor.acme_x1_box_slot_4"
+  },
+  {
+   "domain": "sensor",
+   "unique_id": "X1-0001-nozzle",
+   "state": "210",
+   "attributes": {
+    "unit_of_measurement": "°C"
+   },
+   "device": "printer",
+   "key": "nozzle_temp",
+   "entity_id": "sensor.acme_x1_nozzle_temp"
+  }
+ ]
+}

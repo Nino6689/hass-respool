@@ -90,6 +90,11 @@ def normalise_id(value: Any) -> str:
         raise RecordError("id must be a UUID string") from err
 
 
+def normalise_uid(value: Any) -> str:
+    """Return a tag UID as upper-case hex with separators removed."""
+    return re.sub(r"[^0-9A-F]", "", str(value).upper())
+
+
 def respool_id_from_uid(uid_hex: str) -> str:
     """Derive the ReSpool ID from a tag's factory UID, as hex (contract section 1)."""
     cleaned = re.sub(r"[^0-9a-fA-F]", "", uid_hex)

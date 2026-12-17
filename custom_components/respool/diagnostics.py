@@ -15,6 +15,7 @@ if TYPE_CHECKING:
 
 TO_REDACT = {
     "tag_uids",
+    "tag_uid",
     "bambu_tag_uid",
     "tigertag_uid",
     "creality_serial",

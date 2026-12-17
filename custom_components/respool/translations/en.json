@@ -37,6 +37,7 @@
           "adapter_elegoo": "Elegoo",
           "adapter_prusalink": "PrusaLink",
           "adapter_moonraker": "Moonraker (Klipper)",
+          "adapter_contract": "ReSpool slot contract",
           "adapter_custom": "Custom slots",
           "adapter_manual": "Manual slots"
         },
@@ -50,6 +51,7 @@
           "adapter_elegoo": "Read Canvas trays and per-print grams from the Elegoo integration. Not tested on a printer.",
           "adapter_prusalink": "Show the loaded material of PrusaLink printers. PrusaLink reports no filament use.",
           "adapter_moonraker": "One active spool per Klipper printer from the Moonraker integration. Each print's filament use is charged to the spool you assign. Not tested on a printer.",
+          "adapter_contract": "Slots from any printer integration that follows the ReSpool slot contract (an entity attribute respool_slot_contract), with no brand adapter needed.",
           "adapter_custom": "Slots you describe with entities of any printer: Add custom slot on ReSpool's integration page.",
           "adapter_manual": "Named slots you create for printers Home Assistant can't see."
         }

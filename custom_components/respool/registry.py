@@ -30,7 +30,9 @@ from .models import (
     as_number,
     merge_aliases,
     normalise_id,
+    normalise_uid,
     parse_time,
+    respool_id_from_uid,
     utcnow_iso,
 )
 
@@ -38,6 +40,11 @@ type RegistryListener = Callable[[str, str], None]
 """Called with (kind, spool_id); kind is "added", "updated" or "removed"."""
 
 TODO_NEEDS_ACTION = "needs_action"
+
+# printer_key entries reported by slot-contract slots (docs/SLOT_CONTRACT.md).
+PRINTER_KEY_TAG_UID = "tag_uid"
+PRINTER_KEY_SKU = "sku"
+SKU_ALIASES = ("sku", "anycubic_sku")
 TODO_COMPLETED = "completed"
 
 
@@ -186,6 +193,51 @@ class SpoolRegistry:
             return None
         matches.sort(key=lambda e: e.archived)
         return matches[0]
+
+    def find_by_printer_key(self, key: str, value: str) -> SpoolEntry | None:
+        """Return the spool a slot's printer_key entry names, if any (archived ones last).
+
+        Besides contract aliases, slots that follow the ReSpool slot contract
+        (docs/SLOT_CONTRACT.md) report `tag_uid` (the tag's factory UID: matches
+        a spool's tag_uids, or the ReSpool ID derived from it) and `sku` (matches
+        the alias `sku`, or `anycubic_sku`, which the app writes into ACE tags).
+        """
+        if key == PRINTER_KEY_TAG_UID:
+            uid = normalise_uid(value)
+            try:
+                derived = respool_id_from_uid(uid)
+            except RecordError:
+                derived = None
+            matches = [
+                e
+                for e in self.spools.values()
+                if e.id == derived
+                or uid in {normalise_uid(u) for u in e.record.get("tag_uids") or []}
+            ]
+        elif key == PRINTER_KEY_SKU:
+            matches = [
+                e
+                for e in self.spools.values()
+                if any((e.record.get("aliases") or {}).get(k) == value for k in SKU_ALIASES)
+            ]
+        else:
+            return self.find_by_alias(key, value)
+        if not matches:
+            return None
+        matches.sort(key=lambda e: e.archived)
+        return matches[0]
+
+    @staticmethod
+    def key_conflicts(entry: SpoolEntry, key: str, value: str) -> bool:
+        """Return True when a spool says it is a different reel from the one reported."""
+        aliases = entry.record.get("aliases") or {}
+        if key == PRINTER_KEY_TAG_UID:
+            uids = {normalise_uid(u) for u in entry.record.get("tag_uids") or []}
+            return bool(uids) and normalise_uid(value) not in uids
+        if key == PRINTER_KEY_SKU:
+            known = {aliases[k] for k in SKU_ALIASES if aliases.get(k)}
+            return bool(known) and value not in known
+        return key in aliases and aliases[key] != value
 
     def spool_in_slot(self, slot_id: str) -> SpoolEntry | None:
         """Return the spool bound to a slot."""

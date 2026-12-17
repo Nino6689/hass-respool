@@ -5,6 +5,7 @@ from __future__ import annotations
 from .anycubic import AnycubicAdapter
 from .bambu import BambuAdapter
 from .base import Adapter, EntityAdapter, WriteError
+from .contract import ContractAdapter
 from .creality import CrealityAdapter
 from .custom import CustomSlotAdapter
 from .elegoo import ElegooAdapter
@@ -19,6 +20,7 @@ ADAPTER_CLASSES: tuple[type[Adapter], ...] = (
     ElegooAdapter,
     PrusaLinkAdapter,
     MoonrakerAdapter,
+    ContractAdapter,
     CustomSlotAdapter,
     ManualAdapter,
 )

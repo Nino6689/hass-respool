@@ -194,7 +194,7 @@ class RespoolManager:
                 continue
             match = None
             for key, value in slot.printer_key.items():
-                candidate = registry.find_by_alias(key, value)
+                candidate = registry.find_by_printer_key(key, value)
                 if candidate is not None and not candidate.archived:
                     match = candidate
                     break
@@ -208,9 +208,9 @@ class RespoolManager:
             if occupant is None:
                 continue
             source = (occupant.record.get("slot") or {}).get("source")
-            aliases = occupant.record.get("aliases") or {}
             changed_reel = any(
-                key in aliases and aliases[key] != value for key, value in slot.printer_key.items()
+                registry.key_conflicts(occupant, key, value)
+                for key, value in slot.printer_key.items()
             )
             if changed_reel or (source == "printer" and not slot.printer_key):
                 LOGGER.debug("%s holds a different reel; unbinding %s", slot.slot_id, occupant.id)

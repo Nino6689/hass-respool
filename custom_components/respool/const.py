@@ -67,6 +67,7 @@ ADAPTER_CREALITY: Final = "creality"
 ADAPTER_ELEGOO: Final = "elegoo"
 ADAPTER_PRUSALINK: Final = "prusalink"
 ADAPTER_MOONRAKER: Final = "moonraker"
+ADAPTER_CONTRACT: Final = "contract"
 ADAPTER_CUSTOM: Final = "custom"
 ADAPTER_MANUAL: Final = "manual"
 
@@ -77,6 +78,7 @@ ADAPTER_KEYS: Final = (
     ADAPTER_ELEGOO,
     ADAPTER_PRUSALINK,
     ADAPTER_MOONRAKER,
+    ADAPTER_CONTRACT,
     ADAPTER_CUSTOM,
     ADAPTER_MANUAL,
 )
