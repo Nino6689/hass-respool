@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- Spool, seen from the front: flange, wound filament, hub -->
+  <circle cx="232" cy="236" r="208" fill="#37474F"/>
+  <circle cx="232" cy="236" r="184" fill="#26A69A"/>
+  <g fill="none" stroke="#1E8A80" stroke-width="6">
+    <circle cx="232" cy="236" r="160"/>
+    <circle cx="232" cy="236" r="136"/>
+    <circle cx="232" cy="236" r="112"/>
+  </g>
+  <circle cx="232" cy="236" r="92" fill="#455A64"/>
+  <circle cx="232" cy="236" r="40" fill="#ECEFF1"/>
+  <g fill="#ECEFF1">
+    <circle cx="232" cy="172" r="14"/>
+    <circle cx="232" cy="300" r="14"/>
+    <circle cx="168" cy="236" r="14"/>
+    <circle cx="296" cy="236" r="14"/>
+  </g>
+  <!-- NFC tag stuck on the flange -->
+  <g transform="rotate(-12 384 384)">
+    <rect x="292" y="300" width="184" height="168" rx="28" fill="#FFFFFF" stroke="#37474F" stroke-width="12"/>
+    <g fill="none" stroke="#FF7043" stroke-width="14" stroke-linecap="round">
+      <path d="M352 352 a44 44 0 0 1 0 64"/>
+      <path d="M380 334 a72 72 0 0 1 0 100"/>
+      <path d="M408 318 a100 100 0 0 1 0 132"/>
+    </g>
+    <circle cx="334" cy="384" r="12" fill="#FF7043"/>
+  </g>
+</svg>

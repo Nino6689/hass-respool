@@ -7,6 +7,8 @@ from unittest.mock import patch
 
 import pytest
 
+from custom_components.respool import registry
+
 pytest_plugins = "pytest_homeassistant_custom_component"
 
 
@@ -18,5 +20,5 @@ def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
 @pytest.fixture(autouse=True)
 def fast_save() -> Generator[None]:
     """Save the store without the usual delay."""
-    with patch("custom_components.respool.registry.SAVE_DELAY", 0):
+    with patch.object(registry, "SAVE_DELAY", 0):
         yield

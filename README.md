@@ -1,0 +1,176 @@
+# ReSpool for Home Assistant
+
+ReSpool keeps one record per filament reel in Home Assistant. The reel gets a
+stable spool ID, usually from the NFC tag the ReSpool phone app writes or
+reads. ReSpool then follows that reel across your printers: which
+slot it sits in, how much it has used, and how much is left.
+
+It reads the slot and usage data that your printer integrations already
+expose, and it talks to the ReSpool phone app over Home Assistant's WebSocket
+API. It doesn't talk to any printer directly. Where the printer integration
+offers a write action, ReSpool can also set a slot's material and colour when
+you load a reel from the app.
+
+## What you get
+
+- **One device per spool**, named after the spool, with these entities:
+  - remaining weight in grams
+  - remaining percent
+  - the slot it's in
+  - its storage location
+  - a *running low* problem sensor
+- **A ReSpool device** with the number of spools, how many are running low,
+  and the total grams on hand.
+- **A "Filament to buy" to-do list.** A spool is added when it drops below the
+  running-low threshold. It is removed when the spool is archived or
+  restocked. Items you add yourself are kept.
+- **Events** you can automate on:
+  - `respool_running_low`: `id`, `name`, `remaining_g`, `remaining_pct`
+  - `respool_empty`: `id`, `name`
+  - `respool_consumed`: `id`, `grams`, `source`, `slot_id`
+- **Actions**:
+  - `respool.upsert_spool`, `respool.record_weight`
+  - `respool.assign_to_slot`, `respool.unassign`
+  - `respool.consume`, `respool.archive_spool`, `respool.delete_spool`
+  - `respool.add_manual_slot`, `respool.remove_manual_slot`
+  - `respool.get_spools` and `respool.get_slots`, which return data
+- **WebSocket commands** for the app: `respool/info`, `respool/spools`,
+  `respool/slots`, `respool/apply` and `respool/subscribe`. The full contract
+  is in [docs/CONTRACT.md](docs/CONTRACT.md). None of them needs an admin
+  user.
+- **An optional Spoolman mirror.** ReSpool pushes its spools to Spoolman and
+  reads usage that other tools report there.
+
+When you delete a spool, its device and entities are removed too.
+
+## Printer support
+
+ReSpool reads other integrations through Home Assistant's entity and device
+registries. It keys everything by registry IDs, so renaming entities doesn't
+break it. Printers with more than one unit (two ACEs, several AMS units) are
+supported. When ReSpool can't tell which reel was used, it charges nothing
+rather than guess.
+
+Support levels:
+
+- **verified**: checked against data from a real installation.
+- **from upstream source**: built from the integration's published source at the
+  commit given. Tested against fixtures in that shape, but not on a printer.
+- **unverified on hardware**: the action is called as documented upstream, but
+  nobody has seen it work on a printer yet.
+
+| Printer integration | Slots | Usage | Writes to the printer |
+| --- | --- | --- | --- |
+| Anycubic Cloud & LAN (`anycubic_cloud`), ACE Pro, up to two units | verified | verified, from `…_filament_used`; falls back to drops in `…_filament_remaining` | sets the slot's material and colour, and the reel's start weight: unverified on hardware |
+| Bambu Lab (`bambu_lab`, greghesp/ha-bambulab v3.0.1), AMS and AMS HT units, external spool | from upstream source | from upstream source: grams per tray from `print_weight` at the end of a print (scaled by progress for failed prints); falls back to drops in `remain` | `bambu_lab.set_filament`, only with Developer Mode (LAN) on: unverified on hardware |
+| Creality (`ha_creality_ws` v0.9.10), CFS and external spool | from upstream source | from upstream source: length used × active slot; falls back to drops in percent | `set_cfs_material`: unverified on hardware, refused while printing |
+| Elegoo (`elegoo_printer`), Canvas or single spool | from upstream source | from upstream source: grams per tool at the end of a print | none: the integration has no write action |
+| PrusaLink (core) | from upstream source: one slot per printer showing the loaded material | **none**: core PrusaLink exposes no filament weight or length | none |
+| Manual slots | yes | from scale readings and `respool.consume` | n/a |
+
+Upstream gaps worth knowing about:
+
+- **PrusaLink.** Core exposes only the material name of the selected tool,
+  so ReSpool can't measure usage on a Prusa. Weigh the reel, or call
+  `respool.consume`.
+- **Bambu Lab.**
+  - Only Bambu RFID reels have a `tray_uuid`. Other reels have to be
+    assigned from the app.
+  - `remain` is only meaningful when the printer's remaining-filament
+    estimate is on.
+  - Bambu only accepts writes in Developer Mode. Without it, the slot shows
+    why ReSpool can't write.
+- **Creality.** `spool_key` and `rfid` identify a material, not a reel, so
+  they are never used to recognise a spool.
+- **Elegoo.** Grams are reported per G-code tool, not per Canvas tray.
+  ReSpool only maps tools to trays when the trays seen feeding during the
+  print line up with the tools. Otherwise it charges nothing and logs why.
+
+Each adapter's source file cites the upstream file and commit it was built
+from.
+
+## Install
+
+ReSpool needs Home Assistant 2026.10 or newer.
+
+1. In HACS, open the menu, choose **Custom repositories** and add
+   `https://github.com/Nino6689/hass-respool` as an **Integration**.
+2. Install **ReSpool** and restart Home Assistant.
+3. Go to **Settings → Devices & services → Add integration → ReSpool**.
+
+There is only one ReSpool entry per Home Assistant.
+
+## Options
+
+- **Running-low threshold (%)**: a spool counts as running low below this
+  share of its full weight. Default 15 %.
+- **Spoolman URL**: optional, for example `http://192.168.1.20:7912`. It is
+  checked with `GET /api/v1/info` before it is saved.
+- **Write to printers**: on by default. When off, ReSpool never calls a
+  printer integration's action.
+- **Adapters**: turn each printer integration on or off.
+
+## Using it with the app
+
+1. In the ReSpool app, connect to your Home Assistant.
+2. Scan a reel. The app sends the spool to Home Assistant with
+   `respool/apply`. Changes made offline are sent later and applied once:
+   ReSpool remembers the last 2,000 operation IDs.
+3. Load the reel into a slot in the app, or let ReSpool recognise it. For
+   Anycubic and Bambu, ReSpool recognises a known tag in a slot by itself.
+4. Print. Usage reported by the printer integration is charged to the spool
+   in that slot. Weighing the reel in the app resets the remaining weight.
+
+## Spoolman
+
+With a Spoolman URL set, ReSpool:
+
+- creates a vendor, filament and spool in Spoolman for each ReSpool spool;
+- stores the Spoolman spool ID as the alias `spoolman_id`;
+- stores the ReSpool ID in the Spoolman extra field `respool_id`, which
+  ReSpool registers itself;
+- pushes weight, location, price and archive changes;
+- reads increases in Spoolman's `used_weight` as usage, for example from
+  OctoPrint or Moonraker.
+
+When you delete a spool in ReSpool, its Spoolman spool is archived, not
+deleted. If Spoolman can't be reached, a repair issue appears, and ReSpool
+retries every minute.
+
+## Notifications blueprint
+
+`blueprints/automation/respool/running_low_notify.yaml` sends a companion app
+notification when a spool runs low, and optionally when it is empty. Import it
+from **Settings → Automations & scenes → Blueprints → Import blueprint** with
+this URL:
+
+```
+https://github.com/Nino6689/hass-respool/blob/main/blueprints/automation/respool/running_low_notify.yaml
+```
+
+## Privacy
+
+- **Tag UIDs** are stored in Home Assistant's `.storage`. They are left out of
+  diagnostics.
+- **The Spoolman URL** keeps only its host in diagnostics. It never includes
+  a user name or password in `respool/info`.
+
+## Development
+
+```bash
+uv venv --python 3.14
+uv pip install -r requirements_test.txt
+uv run --no-project pytest --cov
+uv run --no-project ruff check . && uv run --no-project ruff format --check .
+```
+
+[docs/E2E.md](docs/E2E.md) records an end-to-end run against a real Home
+Assistant.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
+
+ReSpool doesn't contain code from any of the printer integrations it reads.
+Some of them are GPL, so ReSpool only uses their public interface: entity
+keys, attributes and action schemas.
