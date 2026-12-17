@@ -30,7 +30,7 @@ async def test_info(hass: HomeAssistant, hass_ws_client: WebSocketGenerator) -> 
     client = await hass_ws_client(hass)
     info = await call(client, {"type": "respool/info"})
     assert info["contract"] == CONTRACT_VERSION
-    assert info["version"] == "0.1.1"
+    assert info["version"] == "0.2.0"
     assert info["spoolman"] == {"enabled": False, "url": None}
     assert info["low_threshold_pct"] == 15
     adapters = {a["key"]: a for a in info["adapters"]}

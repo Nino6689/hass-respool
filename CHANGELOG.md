@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.2.0 – 2026-12-17
+
+Less dependent on one brand: printers without a reel reader, printers no
+adapter covers, and integrations that publish slots themselves.
+
+- Contract (still `contract: 1`, additive): each adapter in `respool/info`
+  has a `support` level (`verified`, `source` or `manual`); every slot has a
+  `kind` (`slot` or `active`) and `reported_remaining_g`, filled for
+  Anycubic from `…_filament_remaining`.
+- Active spools (contract 4.1): one slot per printer that reports filament
+  used per print but can't see reels. Only the user binds it; each finished
+  or stopped print is charged to it with `source: "print"`, lengths turned
+  into grams with the spool's own diameter and density.
+- Moonraker / Klipper adapter (marcolivierarsenault/moonraker-home-assistant
+  1.15.1): an active spool per printer, charged from each print's filament
+  used when it completes, is cancelled or fails. Copes with the figure
+  restarting at a new print, unavailable states and restarts of Home
+  Assistant mid-print; leaves usage to Spoolman when Moonraker already
+  reports the assigned spool there.
+- Custom slots: describe a slot of any printer with its entities (material,
+  reel loaded, colour, filament left, filament used, printing) from
+  ReSpool's integration page; add, edit and delete them as config
+  subentries.
+- ReSpool slot contract ([docs/SLOT_CONTRACT.md](docs/SLOT_CONTRACT.md)): a
+  neutral set of attributes any printer integration can publish; the new
+  `contract` adapter reads them with no brand code, recognises reels by
+  `tag_uid` or `sku`, and charges cumulative grams.
+- No entity is read by two adapters: the slot contract and custom slots
+  leave entities to the brand adapters, and the custom slot form refuses
+  them.
+- Field reports: diagnostics now include the printer integrations'
+  devices, registry entries and states; `tests/fixtures/field/` replays
+  reports through each adapter. [docs/FIELD_REPORTS.md](docs/FIELD_REPORTS.md)
+  says what to send. The hardware report form asks for it.
+
 ## 0.1.0 – 2026-12-17
 
 First version.

@@ -38,6 +38,10 @@ you load a reel from the app.
   `respool/slots`, `respool/apply` and `respool/subscribe`. The full contract
   is in [docs/CONTRACT.md](docs/CONTRACT.md). None of them needs an admin
   user.
+- **A slot contract for printer integrations**:
+  [docs/SLOT_CONTRACT.md](docs/SLOT_CONTRACT.md) describes a few attributes
+  any integration can add so ReSpool reads its slots with no adapter for the
+  brand.
 - **An optional Spoolman mirror.** ReSpool pushes its spools to Spoolman and
   reads usage that other tools report there.
 
@@ -51,13 +55,23 @@ break it. Printers with more than one unit (two ACEs, several AMS units) are
 supported. When ReSpool can't tell which reel was used, it charges nothing
 rather than guess.
 
-Support levels:
+Support levels (the app shows each adapter's level, from `support` in
+`respool/info`):
 
-- **verified**: checked against data from a real installation.
-- **from upstream source**: built from the integration's published source at the
-  commit given. Tested against fixtures in that shape, but not on a printer.
+- **verified** (`verified`): checked against data from a real installation.
+- **from upstream source** (`source`): built from the integration's published
+  source at the commit given, or from a published spec. Tested against
+  fixtures in that shape, but not on a printer.
+- **manual** (`manual`): you pick the entities or supply the figures.
 - **unverified on hardware**: the action is called as documented upstream, but
   nobody has seen it work on a printer yet.
+
+**Active spools.** A printer that reports how much filament each print used,
+but has no reel reader (Klipper, or a custom slot without a material entity),
+gets one *active spool* slot (`"kind": "active"`). ReSpool can't see which
+reel is loaded, so you assign it in the app or with `respool.assign_to_slot`;
+it stays assigned until you change it, and each finished or stopped print is
+charged to it.
 
 | Printer integration | Slots | Usage | Writes to the printer |
 | --- | --- | --- | --- |
@@ -66,6 +80,9 @@ Support levels:
 | Creality (`ha_creality_ws` v0.9.10), CFS and external spool | from upstream source | from upstream source: length used × active slot; falls back to drops in percent | `set_cfs_material`: unverified on hardware, refused while printing |
 | Elegoo (`elegoo_printer`), Canvas or single spool | from upstream source | from upstream source: grams per tool at the end of a print | none: the integration has no write action |
 | PrusaLink (core) | from upstream source: one slot per printer showing the loaded material | **none**: core PrusaLink exposes no filament weight or length | none |
+| Moonraker / Klipper (`moonraker`, marcolivierarsenault/moonraker-home-assistant 1.15.1, `e20ac3a1`) | from upstream source: one active spool per printer | from upstream source: each print's `filament_used` (metres) when it completes, is cancelled or fails, turned into grams with the spool's diameter and density | none |
+| ReSpool slot contract (any integration following [docs/SLOT_CONTRACT.md](docs/SLOT_CONTRACT.md)) | from the spec: a slot per marked sensor, recognised by `tag_uid` or `sku` | from the spec: increases of the slot's cumulative grams | none |
+| Custom slots (any printer, entities you pick) | manual: a slot, or an active spool without a material entity | manual: increases of your filament-used entity (mass or length, cumulative or per print) | n/a |
 | Manual slots | yes | from scale readings and `respool.consume` | n/a |
 
 Upstream gaps worth knowing about:
@@ -85,6 +102,19 @@ Upstream gaps worth knowing about:
 - **Elegoo.** Grams are reported per G-code tool, not per Canvas tray.
   ReSpool only maps tools to trays when the trays seen feeding during the
   print line up with the tools. Otherwise it charges nothing and logs why.
+- **Moonraker / Klipper.**
+  - Klipper reports filament used per print, as a length, for the whole
+    printer: not per extruder or per slot. ReSpool charges it to the active
+    spool. QIDI Box and Snapmaker U1 slot sensors are not read yet.
+  - The figure is charged when the print ends. If Home Assistant is down
+    when one print ends and the next starts, the end of the first print is
+    lost.
+  - When Moonraker reports a Spoolman spool, Moonraker also counts usage in
+    Spoolman. If that is the spool you assigned and ReSpool's Spoolman mirror
+    is on, ReSpool reads the usage back from Spoolman instead, so it is not
+    counted twice.
+- **Slot contract and custom slots.** An entity another adapter already
+  reads stays with that adapter, so no slot or gram is counted twice.
 
 Each adapter's source file cites the upstream file and commit it was built
 from.
@@ -113,7 +143,28 @@ There is only one ReSpool entry per Home Assistant.
   checked with `GET /api/v1/info` before it is saved.
 - **Write to printers**: on by default. When off, ReSpool never calls a
   printer integration's action.
-- **Adapters**: turn each printer integration on or off.
+- **Adapters**: turn each printer integration on or off, as well as the
+  slot contract, custom slots and manual slots.
+
+## Custom slots
+
+For a printer no adapter covers, describe its slot with entities it already
+has: **Settings → Devices & services → ReSpool → Add custom slot**. Give it a
+name and, all optional:
+
+- **Material** and/or **Reel loaded**: with either, it is a slot that reports
+  its reel, and the spool is taken out when the slot reports none. Without
+  both, it is an active spool.
+- **Colour** (`#RRGGBB` state or `color_hex` attribute) and **Filament left**
+  (percent or grams).
+- **Filament used**: a mass (g, kg) or length (mm, cm, m) entity, either a
+  running total or a figure that starts from zero with each print. ReSpool
+  charges its increases, never a decrease, and skips unavailable states.
+- **Printing**: on (or printing, running, paused) during a print. With it,
+  each print is charged once when it ends.
+
+Edit or delete a custom slot from the same page. Entities are kept by
+registry id, so renaming them doesn't break the slot.
 
 ## Using it with the app
 
@@ -122,7 +173,8 @@ There is only one ReSpool entry per Home Assistant.
    `respool/apply`. Changes made offline are sent later and applied once:
    ReSpool remembers the last 2,000 operation IDs.
 3. Load the reel into a slot in the app, or let ReSpool recognise it. For
-   Anycubic and Bambu, ReSpool recognises a known tag in a slot by itself.
+   Anycubic, Bambu and slot-contract printers, ReSpool recognises a known tag
+   in a slot by itself. An active spool is always assigned by you.
 4. Print. Usage reported by the printer integration is charged to the spool
    in that slot. Weighing the reel in the app resets the remaining weight.
 
