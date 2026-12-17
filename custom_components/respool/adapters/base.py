@@ -19,7 +19,7 @@ from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.event import async_track_state_change_event
 
 from ..const import LOGGER, SUPPORT_SOURCE
-from ..models import Slot, SpoolEntry
+from ..models import SLOT_KIND_ACTIVE, Slot, SpoolEntry
 
 if TYPE_CHECKING:
     from ..manager import RespoolManager
@@ -46,6 +46,11 @@ def state_value(state: State | None) -> str | None:
     if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN, ""):
         return None
     return state.state
+
+
+def active_slot_id(adapter_key: str, key: str) -> str:
+    """Return the slot id of an active-spool slot (contract 4.1)."""
+    return f"{adapter_key}:{key}:active:0:0"
 
 
 def device_label(device: dr.DeviceEntry | None) -> str | None:
@@ -100,6 +105,33 @@ class Adapter:
     def slots(self) -> list[Slot]:
         """Return the slots this adapter can see."""
         return []
+
+    def active_slot(
+        self,
+        key: str,
+        printer: str | None,
+        *,
+        write_note: str,
+        context: dict[str, Any] | None = None,
+    ) -> Slot:
+        """Return the active-spool slot of a printer (contract 4.1).
+
+        `key` is the printer's device id (or another stable registry key).
+        The manager fills in `loaded` from the binding and never releases it.
+        """
+        printer_name = printer or self.name
+        return Slot(
+            slot_id=active_slot_id(self.key, key),
+            adapter=self.key,
+            printer=printer_name,
+            unit=None,
+            label=f"{printer_name} · Active spool",
+            loaded=None,
+            kind=SLOT_KIND_ACTIVE,
+            can_write=False,
+            write_note=write_note,
+            context=context or {},
+        )
 
     async def async_write_slot(self, slot: Slot, spool: SpoolEntry) -> str | None:
         """Write a spool's material and colour to a printer slot.

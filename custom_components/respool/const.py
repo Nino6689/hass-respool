@@ -50,6 +50,9 @@ ADAPTER_KEYS: Final = (
     ADAPTER_MANUAL,
 )
 
+# `respool_consumed` source for a print charged to an active spool (contract 4.1).
+SOURCE_PRINT: Final = "print"
+
 # Adapter support levels (contract section 3).
 SUPPORT_VERIFIED: Final = "verified"
 SUPPORT_SOURCE: Final = "source"

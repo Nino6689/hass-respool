@@ -14,6 +14,7 @@ from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 
 from .adapters import ADAPTER_CLASSES, Adapter, WriteError
+from .adapters.common import mm_to_grams
 from .const import (
     ADAPTER_MANUAL,
     CONF_ADAPTER_PREFIX,
@@ -173,6 +174,9 @@ class RespoolManager:
         registry = self.registry
         bound: list[tuple[Slot, SpoolEntry]] = []
         for slot in slots.values():
+            if slot.is_active:
+                # Only the user binds an active spool; the printer can't see reels.
+                continue
             occupant = registry.spool_in_slot(slot.slot_id)
             was_loaded = self._was_loaded.get(slot.slot_id)
             if slot.loaded is not None:
@@ -254,6 +258,16 @@ class RespoolManager:
             )
             return
         self.registry.consume(spool.id, round(grams, 3), source, slot_id)
+
+    def charge_slot_length(self, slot_id: str, length_mm: float, source: str) -> None:
+        """Charge a filament length, converted with the bound spool's diameter and density."""
+        spool = self.registry.spool_in_slot(slot_id)
+        if spool is None or length_mm <= 0:
+            LOGGER.debug(
+                "%.1f mm used in %s, but no spool is bound; charged nothing", length_mm, slot_id
+            )
+            return
+        self.charge_slot(slot_id, mm_to_grams(length_mm, spool), source)
 
     def charge_slot_fraction(self, slot_id: str, fraction: float, source: str) -> None:
         """Charge a fraction of the bound spool's full weight."""
