@@ -152,7 +152,7 @@
         },
         "slot_id": {
           "name": "Slot ID",
-          "description": "The slot, as listed by respool.get_slots, for example anycubic:<device id>:ace:0:1."
+          "description": "The slot, as listed by respool.get_slots, for example anycubic:DEVICE_ID:ace:0:1."
         }
       }
     },
@@ -246,7 +246,7 @@
       "fields": {
         "slot_id": {
           "name": "Slot ID",
-          "description": "The slot, as listed by respool.get_slots, for example anycubic:<device id>:ace:0:1."
+          "description": "The slot, as listed by respool.get_slots, for example anycubic:DEVICE_ID:ace:0:1."
         }
       }
     }
