@@ -512,3 +512,28 @@ async def test_slot_write_crash_does_not_fail_the_batch(hass: HomeAssistant) -> 
     }
     assert spool(hass)["slot"]["slot_id"] == slot_id(printer, 0, 2)
     assert ir.async_get(hass).async_get_issue(DOMAIN, "write_refused_anycubic")
+
+
+async def test_user_binding_to_empty_slot_waits_for_the_reel(hass: HomeAssistant) -> None:
+    """Tag a reel, choose its slot, then load it: the choice must not vanish."""
+    printer = add_anycubic(hass)
+    await setup_respool(hass)
+    empty = printer.entities["ace_slot_4"]
+    set_state(hass, empty, "PLA", spool_loaded=False)
+    await hass.async_block_till_done()
+    await apply(
+        hass,
+        {"type": "upsert", "spool": spool_record(id=SPOOL_ID_2, aliases={}, color_hex="#212721")},
+        {"type": "assign", "id": SPOOL_ID_2, "slot_id": slot_id(printer, 0, 3)},
+    )
+    # Another update while still empty: the binding stays.
+    set_state(hass, empty, "PLA", spool_loaded=False, color_hex="#000001")
+    await hass.async_block_till_done()
+    assert spool(hass, SPOOL_ID_2)["slot"]["slot_id"] == slot_id(printer, 0, 3)
+    # Loaded, then taken out: now it goes.
+    set_state(hass, empty, "PLA", spool_loaded=True)
+    await hass.async_block_till_done()
+    assert spool(hass, SPOOL_ID_2)["slot"]["slot_id"] == slot_id(printer, 0, 3)
+    set_state(hass, empty, "PLA", spool_loaded=False)
+    await hass.async_block_till_done()
+    assert spool(hass, SPOOL_ID_2)["slot"] is None

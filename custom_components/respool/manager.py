@@ -65,6 +65,10 @@ class RespoolManager:
         self._refresh_pending = False
         self._unsubs: list[Callable[[], None]] = []
         self._bound_tasks: set[asyncio.Task[None]] = set()
+        # Whether each slot last reported a reel, to tell "emptied" apart from
+        # "still empty": a reel the user put in an empty slot stays bound
+        # until it has been loaded and taken out again.
+        self._was_loaded: dict[str, bool] = {}
         # Spools whose device Home Assistant is removing itself (device page delete).
         self.devices_removed_by_ha: set[str] = set()
 
@@ -169,8 +173,15 @@ class RespoolManager:
         bound: list[tuple[Slot, SpoolEntry]] = []
         for slot in slots.values():
             occupant = registry.spool_in_slot(slot.slot_id)
+            was_loaded = self._was_loaded.get(slot.slot_id)
+            if slot.loaded is not None:
+                self._was_loaded[slot.slot_id] = slot.loaded
             if slot.loaded is False:
-                if occupant is not None:
+                source = (occupant.record.get("slot") or {}).get("source") if occupant else None
+                # Taken out, or bound by the printer itself: the binding goes.
+                # Bound by the user to a slot that has been empty all along:
+                # it is waiting to be loaded, so it stays.
+                if occupant is not None and (was_loaded is True or source == "printer"):
                     LOGGER.debug("%s is empty; unbinding %s", slot.slot_id, occupant.id)
                     registry.set_slot(occupant.id, None)
                 continue

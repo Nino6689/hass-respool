@@ -147,6 +147,9 @@ built from **registry ids**, never from entity names, so renaming entities never
 breaks a binding. `printer_key` carries whatever alias the printer reports for
 the loaded reel; when it matches a spool's alias the integration binds that spool
 automatically (`slot.source = "printer"`).
+A binding is released when its slot is emptied (it reported a reel, then none),
+or when the slot reports a reel with a different key. A spool the user puts in a
+slot that is empty at the time stays bound while it waits to be loaded.
 
 ## 5. Events
 
