@@ -509,7 +509,7 @@ class RespoolManager:
         dev_reg = dr.async_get(self.hass)
         device = dev_reg.async_get_device_by_identifier((DOMAIN, spool_id), self.entry.entry_id)
         if device is not None:
-            dev_reg.async_update_device(device.id, remove_config_entry_id=self.entry.entry_id)
+            dev_reg.async_remove_device(device.id)
 
     def _remove_stale_devices(self) -> None:
         """Remove devices of spools deleted while ReSpool was not running."""
@@ -519,7 +519,7 @@ class RespoolManager:
         }
         for device in dr.async_entries_for_config_entry(dev_reg, self.entry.entry_id):
             if not device.identifiers & keep:
-                dev_reg.async_update_device(device.id, remove_config_entry_id=self.entry.entry_id)
+                dev_reg.async_remove_device(device.id)
 
     # ----------------------------------------------------------- diagnostics
 

@@ -12,6 +12,7 @@ import uuid
 
 from homeassistant.util import dt as dt_util
 
+from .colour import colour_label
 from .const import ALIAS_KEYS, DEFAULT_FULL_G, RESPOOL_NAMESPACE, TAG_FORMATS
 
 # Fields the app owns. The integration stores them as sent.
@@ -214,13 +215,25 @@ class SpoolEntry:
 
     @property
     def display_name(self) -> str:
-        """Return a human name for the spool."""
-        name = self.record.get("name")
-        if name:
-            return str(name)
-        parts = [self.record.get("brand"), self.record.get("material"), self.record.get("subtype")]
-        joined = " ".join(str(p) for p in parts if p)
-        return joined or f"Spool {self.id[:8]}"
+        """Return a human name for the spool.
+
+        A name the person gave stands. One that only says what the reel is
+        made of, which is what the app sends without a nickname, gets the
+        colour in front: a shelf of reels all called "PLA" is no use.
+        """
+        name = str(self.record.get("name") or "").strip()
+        brand, material, subtype = (
+            str(self.record.get(key) or "").strip() for key in ("brand", "material", "subtype")
+        )
+        full = " ".join(p for p in (brand, material, subtype) if p)
+        generic = {material, full, f"{brand} {material}".strip(), f"{material} {subtype}".strip()}
+        if name and name.casefold() not in {g.casefold() for g in generic}:
+            return name
+        name = name or full
+        colour = colour_label(self.record.get("color_hex"), self.record.get("colors_hex"))
+        if name and colour:
+            return f"{colour} {name}"
+        return name or f"Spool {self.id[:8]}"
 
     @property
     def model(self) -> str | None:

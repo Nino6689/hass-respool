@@ -48,6 +48,7 @@ def _details(spool: SpoolEntry) -> dict[str, Any]:
         "brand": record.get("brand"),
         "material": record.get("material"),
         "color_hex": record.get("color_hex"),
+        "colors_hex": record.get("colors_hex") or [],
         "full_g": spool.full_g,
         "measured_g": round(spool.measured_g, 1),
         "measured_at": spool.measured_at.isoformat(),
