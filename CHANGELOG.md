@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1 – 2026-12-18
 
 - Spools without a nickname are named by their colour: "Black PLA+" instead
   of "PLA+", in devices, the to-do list and the notifications. Names you gave
