@@ -22,3 +22,17 @@ def fast_save() -> Generator[None]:
     """Save the store without the usual delay."""
     with patch.object(registry, "SAVE_DELAY", 0):
         yield
+
+
+@pytest.fixture(autouse=True)
+def no_deprecated_home_assistant_calls(caplog: pytest.LogCaptureFixture) -> Generator[None]:
+    """Fail a test in which Home Assistant reports ReSpool for an outdated call."""
+    yield
+    reports = [
+        record.getMessage()
+        for when in ("setup", "call")
+        for record in caplog.get_records(when)
+        if "custom integration 'respool'" in record.getMessage()
+        and "Detected" in record.getMessage()
+    ]
+    assert not reports, reports

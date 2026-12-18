@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- Spools without a nickname are named by their colour: "Black PLA+" instead
+  of "PLA+", in devices, the to-do list and the notifications. Names you gave
+  stay. Entity ids that already exist do not change, and the app still shows
+  the name it sent.
+- The remaining-weight sensor has a `colors_hex` attribute with every colour
+  of a multi-colour spool.
+- No more Home Assistant warning that ReSpool removes devices in an outdated
+  way, which would have stopped working in Home Assistant 2027.8. The tests
+  now fail on any such warning.
+
 ## 0.2.0 – 2026-12-18
 
 Less dependent on one brand: printers without a reel reader, printers no

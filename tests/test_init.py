@@ -68,6 +68,22 @@ async def test_spool_device_and_entities(hass: HomeAssistant) -> None:
     assert dev_reg.async_get(device.id).name == "Sky PLA"
 
 
+async def test_a_reel_without_a_nickname_is_named_by_its_colour(hass: HomeAssistant) -> None:
+    entry = await setup_respool(hass)
+    manager = entry.runtime_data
+    await manager.async_apply(
+        [{"type": "upsert", "spool": spool_record(name="PLA", brand=None)}], remember=False
+    )
+    await hass.async_block_till_done()
+    dev_reg = dr.async_get(hass)
+    device = dev_reg.async_get_device_by_identifier((DOMAIN, SPOOL_ID), entry.entry_id)
+    assert device is not None
+    assert device.name == "Blue PLA"
+    # The app keeps the name it sent.
+    assert manager.registry.public(SPOOL_ID)["name"] == "PLA"
+    assert hass.states.get("sensor.blue_pla_remaining").attributes["colors_hex"] == []
+
+
 async def test_deleting_spool_removes_device_and_entities(hass: HomeAssistant) -> None:
     entry = await setup_respool(hass)
     await ops(hass, {"type": "upsert", "spool": spool_record()})
