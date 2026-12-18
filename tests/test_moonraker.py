@@ -249,9 +249,31 @@ async def test_nothing_charged_without_a_bound_spool(hass: HomeAssistant) -> Non
     assert events == []
 
 
-async def test_spoolman_counts_the_active_spool_already(hass: HomeAssistant) -> None:
+async def test_respool_counts_even_when_moonraker_reports_to_spoolman(
+    hass: HomeAssistant,
+) -> None:
+    """By default Spoolman is only a copy: ReSpool counts the print itself."""
     with patch("custom_components.respool.spoolman.SpoolmanMirror.async_start"):
         printer = await bound_voron(hass, spoolman_url="http://spoolman.local:7912")
+    manager(hass).registry.set_alias(SPOOL_ID, "spoolman_id", "7")
+    await run(hass, printer, ("spool_id", "7"))
+    assert manager(hass).public_slots()[0]["write_note"] == NOTE
+    await run(
+        hass,
+        printer,
+        ("print_state", "printing"),
+        ("filament_used", "1.0"),
+        ("print_state", "complete"),
+    )
+    await settle(hass)
+    assert consumed(hass) == grams(hass, 1.0)
+
+
+async def test_spoolman_counts_the_active_spool_already(hass: HomeAssistant) -> None:
+    with patch("custom_components.respool.spoolman.SpoolmanMirror.async_start"):
+        printer = await bound_voron(
+            hass, spoolman_url="http://spoolman.local:7912", spoolman_read_usage=True
+        )
     registry = manager(hass).registry
     registry.set_alias(SPOOL_ID, "spoolman_id", "7")
     await run(hass, printer, ("spool_id", "7"))

@@ -1,0 +1,249 @@
+{
+ "description": "An Original Prusa MK3S through Home Assistant's OctoPrint integration. The user assigns a PLA spool to the printer's active spool; OctoPrint's analysis gives the file 3850.4 mm of filament, and the print is charged that once it finishes and settles. A refresh right after a read does not read again.",
+ "source": "tests/fixtures/octoprint_mk3.json (shapes from homeassistant 2026.12.2, components/octoprint); /api/job answers in the shape of the adapter's `jobs` diagnostics. Address and key are made up.",
+ "entry_data": {
+  "octoprint": {
+   "host": "octopi.example",
+   "port": 80,
+   "path": "/",
+   "ssl": false,
+   "verify_ssl": true,
+   "api_key": "made-up-key"
+  }
+ },
+ "devices": [
+  {
+   "id": "printer",
+   "name": "Prusa MK3S",
+   "name_by_user": null,
+   "manufacturer": "OctoPrint",
+   "model": null,
+   "via_device_id": null
+  }
+ ],
+ "entities": [
+  {
+   "entity_id": "sensor.octoprint_current_state",
+   "platform": "octoprint",
+   "unique_id": "Current State-b7e1f0c2-5d3a-4c8e-9f10-000000000001",
+   "translation_key": "status",
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.octoprint_job_percentage",
+   "platform": "octoprint",
+   "unique_id": "Job Percentage-b7e1f0c2-5d3a-4c8e-9f10-000000000001",
+   "translation_key": null,
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.octoprint_estimated_finish_time",
+   "platform": "octoprint",
+   "unique_id": "Estimated Finish Time-b7e1f0c2-5d3a-4c8e-9f10-000000000001",
+   "translation_key": null,
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "sensor.octoprint_actual_tool0_temp",
+   "platform": "octoprint",
+   "unique_id": "actual tool0 temp-b7e1f0c2-5d3a-4c8e-9f10-000000000001",
+   "translation_key": null,
+   "device_id": "printer",
+   "disabled_by": null
+  },
+  {
+   "entity_id": "binary_sensor.octoprint_printing",
+   "platform": "octoprint",
+   "unique_id": "Printing-b7e1f0c2-5d3a-4c8e-9f10-000000000001",
+   "translation_key": null,
+   "device_id": "printer",
+   "disabled_by": null
+  }
+ ],
+ "states": [
+  {
+   "entity_id": "sensor.octoprint_current_state",
+   "state": "operational",
+   "attributes": {
+    "device_class": "enum",
+    "options": [
+     "open_serial",
+     "detect_serial",
+     "connecting",
+     "operational",
+     "starting_sd",
+     "starting_streaming",
+     "starting",
+     "printing_sd",
+     "printing_streaming",
+     "printing",
+     "cancelling",
+     "pausing",
+     "paused",
+     "resuming",
+     "finishing",
+     "offline",
+     "error",
+     "offline_after_error",
+     "transferring_file"
+    ],
+    "friendly_name": "OctoPrint Current State"
+   }
+  },
+  {
+   "entity_id": "sensor.octoprint_job_percentage",
+   "state": "0",
+   "attributes": {
+    "unit_of_measurement": "%",
+    "icon": "mdi:file-percent",
+    "friendly_name": "OctoPrint Job Percentage"
+   }
+  },
+  {
+   "entity_id": "sensor.octoprint_estimated_finish_time",
+   "state": "unknown",
+   "attributes": {
+    "device_class": "timestamp",
+    "friendly_name": "OctoPrint Estimated Finish Time"
+   }
+  },
+  {
+   "entity_id": "sensor.octoprint_actual_tool0_temp",
+   "state": "21.3",
+   "attributes": {
+    "unit_of_measurement": "°C",
+    "device_class": "temperature",
+    "state_class": "measurement",
+    "friendly_name": "OctoPrint actual tool0 temp"
+   }
+  },
+  {
+   "entity_id": "binary_sensor.octoprint_printing",
+   "state": "off",
+   "attributes": {
+    "friendly_name": "OctoPrint Printing"
+   }
+  }
+ ],
+ "ops": [
+  {
+   "type": "upsert",
+   "spool": {
+    "id": "6f1c1d1e-6b1a-5a4c-9c55-2a1d3f4e5a6b",
+    "name": "Blue PLA",
+    "brand": "Anycubic",
+    "material": "PLA",
+    "color_hex": "#2196F3",
+    "full_g": 1000,
+    "empty_spool_g": 180,
+    "tag_uids": [],
+    "tag_format": "none",
+    "aliases": {}
+   }
+  },
+  {
+   "type": "assign",
+   "id": "6f1c1d1e-6b1a-5a4c-9c55-2a1d3f4e5a6b",
+   "slot_id": "octoprint:{device:printer}:active:0:0"
+  }
+ ],
+ "steps": [
+  {
+   "http": [
+    {
+     "url": "http://octopi.example/api/job",
+     "json": {
+      "job": {
+       "filament": {
+        "tool0": {
+         "length": 3850.4
+        }
+       }
+      },
+      "progress": {
+       "completion": 0.4
+      },
+      "state": "Printing"
+     }
+    }
+   ],
+   "states": [
+    {
+     "entity_id": "sensor.octoprint_current_state",
+     "state": "printing"
+    }
+   ]
+  },
+  {
+   "states": [
+    {
+     "entity_id": "sensor.octoprint_job_percentage",
+     "state": "0.8"
+    }
+   ]
+  },
+  {
+   "http": [
+    {
+     "url": "http://octopi.example/api/job",
+     "json": {
+      "job": {
+       "filament": {
+        "tool0": {
+         "length": 3850.4
+        }
+       }
+      },
+      "progress": {
+       "completion": 100.0
+      },
+      "state": "Operational"
+     }
+    }
+   ],
+   "states": [
+    {
+     "entity_id": "sensor.octoprint_current_state",
+     "state": "finishing"
+    }
+   ]
+  },
+  {
+   "states": [
+    {
+     "entity_id": "sensor.octoprint_current_state",
+     "state": "operational"
+    },
+    {
+     "entity_id": "sensor.octoprint_job_percentage",
+     "state": "100"
+    }
+   ],
+   "advance": 6
+  }
+ ],
+ "expect": {
+  "slot_count": 1,
+  "slots": [
+   {
+    "slot_id": "octoprint:{device:printer}:active:0:0",
+    "kind": "active",
+    "loaded": true,
+    "spool_id": "6f1c1d1e-6b1a-5a4c-9c55-2a1d3f4e5a6b",
+    "label": "Prusa MK3S · Active spool",
+    "printer_key": {}
+   }
+  ],
+  "charges": [
+   {
+    "id": "6f1c1d1e-6b1a-5a4c-9c55-2a1d3f4e5a6b",
+    "grams": 11.484,
+    "source": "print",
+    "slot_id": "octoprint:{device:printer}:active:0:0"
+   }
+  ]
+ }
+}

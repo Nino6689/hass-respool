@@ -42,8 +42,9 @@ you load a reel from the app.
   [docs/SLOT_CONTRACT.md](docs/SLOT_CONTRACT.md) describes a few attributes
   any integration can add so ReSpool reads its slots with no adapter for the
   brand.
-- **An optional Spoolman mirror.** ReSpool pushes its spools to Spoolman and
-  reads usage that other tools report there.
+- **No Spoolman needed.** ReSpool counts usage itself for every printer it
+  supports. If you also use Spoolman, ReSpool can keep a copy of your spools
+  there.
 
 When you delete a spool, its device and entities are removed too.
 
@@ -81,6 +82,7 @@ charged to it.
 | Elegoo (`elegoo_printer`), Canvas or single spool | from upstream source | from upstream source: grams per tool at the end of a print | none: the integration has no write action |
 | PrusaLink (core) | from upstream source: one slot per printer showing the loaded material | **none**: core PrusaLink exposes no filament weight or length | none |
 | Moonraker / Klipper (`moonraker`, marcolivierarsenault/moonraker-home-assistant 1.15.1, `e20ac3a1`) | from upstream source: one active spool per printer | from upstream source: each print's `filament_used` (metres) when it completes, is cancelled or fails, turned into grams with the spool's diameter and density | none |
+| OctoPrint (core `octoprint`, Home Assistant 2026.12.2) | from upstream source: one active spool per printer | from upstream source: OctoPrint's filament estimate for the file (`/api/job`) times the share printed, charged when the print ends | none |
 | ReSpool slot contract (any integration following [docs/SLOT_CONTRACT.md](docs/SLOT_CONTRACT.md)) | from the spec: a slot per marked sensor, recognised by `tag_uid` or `sku` | from the spec: increases of the slot's cumulative grams | none |
 | Custom slots (any printer, entities you pick) | manual: a slot, or an active spool without a material entity | manual: increases of your filament-used entity (mass or length, cumulative or per print) | n/a |
 | Manual slots | yes | from scale readings and `respool.consume` | n/a |
@@ -109,10 +111,23 @@ Upstream gaps worth knowing about:
   - The figure is charged when the print ends. If Home Assistant is down
     when one print ends and the next starts, the end of the first print is
     lost.
-  - When Moonraker reports a Spoolman spool, Moonraker also counts usage in
-    Spoolman. If that is the spool you assigned and ReSpool's Spoolman mirror
-    is on, ReSpool reads the usage back from Spoolman instead, so it is not
-    counted twice.
+  - ReSpool counts each print itself, even when Moonraker also reports it to
+    Spoolman. Only with **Read usage from Spoolman** on, and the spool you
+    assigned being the one Moonraker reports, does ReSpool take the usage
+    from Spoolman instead, so it is not counted twice.
+- **OctoPrint.**
+  - Home Assistant's OctoPrint integration has no filament sensor, so ReSpool
+    reads one thing from OctoPrint itself, with the address and API key you
+    gave that integration: `GET /api/job`, about every 30 seconds during a
+    print and once when it ends. It never sends OctoPrint a command, and the
+    key is not logged or put in diagnostics.
+  - The figure is an estimate: the slicer's filament length for the file
+    (from OctoPrint's G-code analysis) times the share of the file printed.
+    A cancelled print is charged up to where it stopped.
+  - Prints from the printer's SD card have no analysis, so nothing is charged
+    for them. Weigh the reel, or call `respool.consume`.
+  - A printer with several tools has one active spool, charged the total of
+    all tools.
 - **Slot contract and custom slots.** An entity another adapter already
   reads stays with that adapter, so no slot or gram is counted twice.
 
@@ -141,6 +156,7 @@ There is only one ReSpool entry per Home Assistant.
   share of its full weight. Default 15 %.
 - **Spoolman URL**: optional, for example `http://192.168.1.20:7912`. It is
   checked with `GET /api/v1/info` before it is saved.
+- **Read usage from Spoolman**: off for new installs. See [Spoolman](#spoolman).
 - **Write to printers**: on by default. When off, ReSpool never calls a
   printer integration's action.
 - **Adapters**: turn each printer integration on or off, as well as the
@@ -180,15 +196,30 @@ registry id, so renaming them doesn't break the slot.
 
 ## Spoolman
 
+ReSpool doesn't need Spoolman: it counts usage itself for every printer it
+supports, including Moonraker / Klipper and OctoPrint. Spoolman is an
+optional copy, for tools that read it.
+
 With a Spoolman URL set, ReSpool:
 
 - creates a vendor, filament and spool in Spoolman for each ReSpool spool;
 - stores the Spoolman spool ID as the alias `spoolman_id`;
 - stores the ReSpool ID in the Spoolman extra field `respool_id`, which
   ReSpool registers itself;
-- pushes weight, location, price and archive changes;
-- reads increases in Spoolman's `used_weight` as usage, for example from
-  OctoPrint or Moonraker.
+- pushes weight, location, price and archive changes. When ReSpool's
+  remaining weight changes, it replaces Spoolman's.
+
+**Read usage from Spoolman** (an option, off for new installs) also charges
+increases in Spoolman's `used_weight` that another program recorded, such as
+a Moonraker or OctoPrint Spoolman plugin. With it on, ReSpool leaves those
+printers' prints to Spoolman so nothing is counted twice: Moonraker's when
+Moonraker reports the assigned spool, OctoPrint's whenever the assigned
+spool is in Spoolman. Installs from before 0.2.0 keep it on until you turn it
+off. To stop depending on Spoolman, turn it off: ReSpool then counts those
+prints itself.
+
+With it off, use a print host's Spoolman plugin records mid-print shows in
+Spoolman until the print ends; then ReSpool's own figure replaces it.
 
 When you delete a spool in ReSpool, its Spoolman spool is archived, not
 deleted. If Spoolman can't be reached, a repair issue appears, and ReSpool

@@ -95,7 +95,7 @@ token with refresh. Custom WebSocket commands, all admin-free:
 
 | type | request | response |
 |---|---|---|
-| `respool/info` | – | `{"contract": 1, "version": "x.y.z", "adapters": [{"key":"anycubic","name":"Anycubic","ready":true,"support":"verified"}], "spoolman": {"enabled": bool, "url": str?}, "low_threshold_pct": 15}` |
+| `respool/info` | – | `{"contract": 1, "version": "x.y.z", "adapters": [{"key":"anycubic","name":"Anycubic","ready":true,"support":"verified"}], "spoolman": {"enabled": bool, "read_usage": bool, "url": str?}, "low_threshold_pct": 15}` |
 | `respool/spools` | `{"include_archived": bool}` | `{"spools": [record…]}` |
 | `respool/slots` | – | `{"slots": [slot…]}` (see 4) |
 | `respool/apply` | `{"ops": [op…]}` | `{"results": [{"op_id": str, "ok": bool, "error": str?, "spool": record?}]}` |
@@ -105,6 +105,10 @@ token with refresh. Custom WebSocket commands, all admin-free:
 `source` (written from the printer integration's source code, not yet checked on a
 real printer), or `manual` (the user chose the entities or supplies the figures).
 An app shows it next to the adapter's name; a missing value means `source`.
+
+`spoolman.read_usage` is true when ReSpool also charges use that other programs
+record in Spoolman (an option, off for new installs). When false, Spoolman is
+only a copy of ReSpool's spools and figures. A missing value means false.
 
 ### Operations (`respool/apply`)
 

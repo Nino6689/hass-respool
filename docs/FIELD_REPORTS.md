@@ -15,8 +15,8 @@ Open a **Hardware report** issue and attach:
 2. **ReSpool's diagnostics, after the same print** has finished (wait a
    minute after it ends).
 3. **During the print (if you can).** For printers that report usage per
-   print (Bambu Lab, Elegoo, Moonraker / Klipper, custom slots with a printing
-   entity) a third file taken mid-print shows ReSpool the print starting.
+   print (Bambu Lab, Elegoo, Moonraker / Klipper, OctoPrint, custom slots with
+   a printing entity) a third file taken mid-print shows ReSpool the print starting.
 4. **What the printer or slicer says the print used** (grams, or metres of
    filament), and which reel was in which slot.
 5. **What ReSpool showed and what you expected**: the slot, the spool's
@@ -27,7 +27,11 @@ Open a **Hardware report** issue and attach:
 The diagnostics file has a section `printer_integrations`: the devices,
 entity registry entries and states of every printer integration ReSpool
 reads, every entity carrying the slot contract attribute, and every entity a
-custom slot follows. That is everything an adapter sees.
+custom slot follows. That is everything an adapter sees. For OctoPrint it
+also holds, under the `octoprint` adapter's `jobs`, the last answer ReSpool
+read from OctoPrint's `/api/job`: filament length per tool, completion and
+state, without the file name. OctoPrint's address and API key are never in
+the file.
 
 **Privacy.** Tag UIDs and Spoolman credentials are removed. The file still
 holds entity ids, device names and unique ids, which can contain a printer's
@@ -38,7 +42,8 @@ as you replace each one the same way everywhere in all files.
 
 Each case is one JSON file, `tests/fixtures/field/<adapter>/<case>.json`,
 where `<adapter>` is the adapter key (`anycubic`, `bambu`, `creality`,
-`elegoo`, `prusalink`, `moonraker`, `contract`, `custom`, `manual`).
+`elegoo`, `prusalink`, `moonraker`, `octoprint`, `contract`, `custom`,
+`manual`).
 `tests/test_field_reports.py` replays every file through Home Assistant with
 ReSpool's default options and checks the result. The seed cases in that
 folder are worked examples.
@@ -69,7 +74,12 @@ folder are worked examples.
    matters (a print state, a filament figure). A state written without
    `"attributes"` keeps its current attributes. Add `"advance": <seconds>`
    to a step when the adapter waits before charging: 5 s after a print ends
-   for Moonraker and custom or slot-contract meters, 3 s for Elegoo.
+   for Moonraker, OctoPrint and custom or slot-contract meters, 3 s for
+   Elegoo. For OctoPrint, give the case an `entry_data` with a made-up
+   `octoprint` connection (`host`, `port`, `path`, `ssl`, `api_key`), and the
+   steps an `http` list: `{"url": "http://<host>/api/job", "json": <jobs
+   entry>}` before the state change that makes ReSpool read it. The
+   `octoprint/` seed case is a worked example.
 
 4. **What should come out** (`expect`):
    * `slots`: for each slot to check, its `slot_id` and the fields that

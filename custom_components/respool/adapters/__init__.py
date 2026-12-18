@@ -11,6 +11,7 @@ from .custom import CustomSlotAdapter
 from .elegoo import ElegooAdapter
 from .manual import ManualAdapter
 from .moonraker import MoonrakerAdapter
+from .octoprint import OctoPrintAdapter
 from .prusalink import PrusaLinkAdapter
 
 ADAPTER_CLASSES: tuple[type[Adapter], ...] = (
@@ -20,6 +21,7 @@ ADAPTER_CLASSES: tuple[type[Adapter], ...] = (
     ElegooAdapter,
     PrusaLinkAdapter,
     MoonrakerAdapter,
+    OctoPrintAdapter,
     ContractAdapter,
     CustomSlotAdapter,
     ManualAdapter,

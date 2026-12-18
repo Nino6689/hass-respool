@@ -30,6 +30,7 @@ from .const import (
     DOMAIN,
     ISSUE_WRITE_REFUSED,
     LOGGER,
+    spoolman_reads_usage,
 )
 from .models import RecordError, Slot, SpoolEntry, normalise_id, parse_time
 from .registry import SpoolRegistry
@@ -64,6 +65,8 @@ class RespoolManager:
         )
         self.allow_writes: bool = bool(options.get(CONF_ALLOW_WRITES, True))
         self.spoolman_url: str | None = options.get(CONF_SPOOLMAN_URL) or None
+        # Off: ReSpool counts usage itself and Spoolman only gets a copy.
+        self.spoolman_reads_usage = spoolman_reads_usage(options)
         self.enabled_adapters = [
             cls.key
             for cls in ADAPTER_CLASSES
@@ -135,6 +138,7 @@ class RespoolManager:
             ],
             "spoolman": {
                 "enabled": self.spoolman_url is not None,
+                "read_usage": self.spoolman_reads_usage,
                 "url": url_without_credentials(self.spoolman_url),
             },
             "low_threshold_pct": self.registry.threshold_pct,

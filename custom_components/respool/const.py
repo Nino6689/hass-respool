@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 import logging
-from typing import Final
+from typing import Any, Final
 import uuid
 
 DOMAIN: Final = "respool"
@@ -28,10 +29,26 @@ DEFAULT_FULL_G: Final = 1000.0
 # Options
 CONF_LOW_THRESHOLD: Final = "low_threshold_pct"
 CONF_SPOOLMAN_URL: Final = "spoolman_url"
+# Read usage that printers report to Spoolman. Off for new entries: ReSpool
+# counts usage itself and Spoolman gets a copy. Entries made before the option
+# existed keep reading (see spoolman_reads_usage).
+CONF_SPOOLMAN_USAGE: Final = "spoolman_read_usage"
 CONF_ALLOW_WRITES: Final = "allow_printer_writes"
 CONF_ADAPTER_PREFIX: Final = "adapter_"
 
 DEFAULT_LOW_THRESHOLD: Final = 15
+
+
+def spoolman_reads_usage(options: Mapping[str, Any]) -> bool:
+    """Return True when ReSpool reads usage back from Spoolman.
+
+    Only with a Spoolman URL. An entry without the option predates it and read
+    usage from Spoolman, so it keeps doing so until the user turns it off.
+    """
+    if not options.get(CONF_SPOOLMAN_URL):
+        return False
+    return bool(options.get(CONF_SPOOLMAN_USAGE, True))
+
 
 # Custom slots: config subentries describing a slot of any printer.
 SUBENTRY_CUSTOM_SLOT: Final = "custom_slot"
@@ -67,6 +84,7 @@ ADAPTER_CREALITY: Final = "creality"
 ADAPTER_ELEGOO: Final = "elegoo"
 ADAPTER_PRUSALINK: Final = "prusalink"
 ADAPTER_MOONRAKER: Final = "moonraker"
+ADAPTER_OCTOPRINT: Final = "octoprint"
 ADAPTER_CONTRACT: Final = "contract"
 ADAPTER_CUSTOM: Final = "custom"
 ADAPTER_MANUAL: Final = "manual"
@@ -78,6 +96,7 @@ ADAPTER_KEYS: Final = (
     ADAPTER_ELEGOO,
     ADAPTER_PRUSALINK,
     ADAPTER_MOONRAKER,
+    ADAPTER_OCTOPRINT,
     ADAPTER_CONTRACT,
     ADAPTER_CUSTOM,
     ADAPTER_MANUAL,

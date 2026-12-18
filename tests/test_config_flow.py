@@ -8,6 +8,7 @@ from homeassistant.config_entries import SOURCE_USER
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.components.diagnostics import (
     get_diagnostics_for_config_entry,
 )
@@ -82,6 +83,7 @@ async def test_options_flow(hass: HomeAssistant) -> None:
     assert result["type"] is FlowResultType.FORM
     user_input = {
         "low_threshold_pct": 25,
+        "spoolman_read_usage": False,
         "allow_printer_writes": False,
         "adapter_anycubic": True,
         "adapter_bambu": False,
@@ -89,6 +91,7 @@ async def test_options_flow(hass: HomeAssistant) -> None:
         "adapter_elegoo": True,
         "adapter_prusalink": True,
         "adapter_moonraker": True,
+        "adapter_octoprint": True,
         "adapter_contract": True,
         "adapter_custom": True,
         "adapter_manual": True,
@@ -109,6 +112,29 @@ async def test_options_flow(hass: HomeAssistant) -> None:
     manager = entry.runtime_data
     assert manager.registry.threshold_pct == 25
     assert "bambu" not in manager.adapters
+
+
+@pytest.mark.parametrize(
+    ("options", "shown"),
+    [
+        # From before the option, with Spoolman: it read usage, and still does.
+        ({"spoolman_url": "http://spoolman.local:7912/"}, True),
+        # From before the option, without Spoolman: off when Spoolman is added.
+        ({}, False),
+        ({"spoolman_url": "http://spoolman.local:7912/", "spoolman_read_usage": False}, False),
+    ],
+)
+async def test_options_show_read_usage(hass: HomeAssistant, options: dict, shown: bool) -> None:
+    entry = MockConfigEntry(domain=DOMAIN, title="ReSpool", data={}, options=options)
+    entry.add_to_hass(hass)
+    with patch("custom_components.respool.spoolman.SpoolmanMirror.async_start"):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        result = await hass.config_entries.options.async_init(entry.entry_id)
+    schema = result["data_schema"].schema
+    key = next(k for k in schema if k == "spoolman_read_usage")
+    assert key.description["suggested_value"] is shown
+    assert entry.runtime_data.spoolman_reads_usage is shown
 
 
 async def test_diagnostics_redacts(

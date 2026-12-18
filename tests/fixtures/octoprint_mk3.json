@@ -1,0 +1,97 @@
+{
+ "_source": "homeassistant 2026.12.2, homeassistant/components/octoprint: unique_id `{name}-{device_id}` sensor.py#L87-101 and binary_sensor.py#L35-50, status options sensor.py#L107-165, job percentage sensor.py#L167-190, device coordinator.py#L80-94. Values are synthetic; shapes follow that source.",
+ "platform": "octoprint",
+ "devices": {
+  "printer": {
+   "identifier": "b7e1f0c2-5d3a-4c8e-9f10-000000000001",
+   "name": "OctoPrint",
+   "model": null
+  }
+ },
+ "entities": [
+  {
+   "domain": "sensor",
+   "unique_id": "Current State-b7e1f0c2-5d3a-4c8e-9f10-000000000001",
+   "state": "operational",
+   "attributes": {
+    "device_class": "enum",
+    "options": [
+     "open_serial",
+     "detect_serial",
+     "connecting",
+     "operational",
+     "starting_sd",
+     "starting_streaming",
+     "starting",
+     "printing_sd",
+     "printing_streaming",
+     "printing",
+     "cancelling",
+     "pausing",
+     "paused",
+     "resuming",
+     "finishing",
+     "offline",
+     "error",
+     "offline_after_error",
+     "transferring_file"
+    ],
+    "friendly_name": "OctoPrint Current State"
+   },
+   "device": "printer",
+   "key": "state",
+   "entity_id": "sensor.octoprint_current_state",
+   "translation_key": "status"
+  },
+  {
+   "domain": "sensor",
+   "unique_id": "Job Percentage-b7e1f0c2-5d3a-4c8e-9f10-000000000001",
+   "state": "0",
+   "attributes": {
+    "unit_of_measurement": "%",
+    "icon": "mdi:file-percent",
+    "friendly_name": "OctoPrint Job Percentage"
+   },
+   "device": "printer",
+   "key": "progress",
+   "entity_id": "sensor.octoprint_job_percentage"
+  },
+  {
+   "domain": "sensor",
+   "unique_id": "Estimated Finish Time-b7e1f0c2-5d3a-4c8e-9f10-000000000001",
+   "state": "unknown",
+   "attributes": {
+    "device_class": "timestamp",
+    "friendly_name": "OctoPrint Estimated Finish Time"
+   },
+   "device": "printer",
+   "key": "finish",
+   "entity_id": "sensor.octoprint_estimated_finish_time"
+  },
+  {
+   "domain": "sensor",
+   "unique_id": "actual tool0 temp-b7e1f0c2-5d3a-4c8e-9f10-000000000001",
+   "state": "21.3",
+   "attributes": {
+    "unit_of_measurement": "°C",
+    "device_class": "temperature",
+    "state_class": "measurement",
+    "friendly_name": "OctoPrint actual tool0 temp"
+   },
+   "device": "printer",
+   "key": "tool0",
+   "entity_id": "sensor.octoprint_actual_tool0_temp"
+  },
+  {
+   "domain": "binary_sensor",
+   "unique_id": "Printing-b7e1f0c2-5d3a-4c8e-9f10-000000000001",
+   "state": "off",
+   "attributes": {
+    "friendly_name": "OctoPrint Printing"
+   },
+   "device": "printer",
+   "key": "printing",
+   "entity_id": "binary_sensor.octoprint_printing"
+  }
+ ]
+}

@@ -205,6 +205,8 @@ class SpoolmanMirror:
         state = self.manager.registry.spoolman_state
         state.setdefault("baselines", {})
         state.setdefault("mirrored", {})
+        # ReSpool's remaining weight as last sent, per spool.
+        state.setdefault("pushed", {})
         return state
 
     @property
@@ -316,6 +318,8 @@ class SpoolmanMirror:
                 registry.set_alias(spool_id, "spoolman_id", str(created["id"]))
                 mirrored[spool_id] = int(created["id"])
                 baselines[spool_id] = to_float(created.get("used_weight")) or 0.0
+                if "remaining_weight" in payload:
+                    self.state["pushed"][spool_id] = payload["remaining_weight"]
                 continue
             mirrored[spool_id] = int(remote_spool["id"])
             await self._reconcile(entry, remote_spool, baselines)
@@ -329,25 +333,44 @@ class SpoolmanMirror:
                 await self.client.patch("spool", remote_id, {"archived": True})
             mirrored.pop(spool_id, None)
             baselines.pop(spool_id, None)
+            self.state["pushed"].pop(spool_id, None)
         registry.async_schedule_save()
 
     async def _reconcile(
         self, entry: SpoolEntry, remote_spool: dict[str, Any], baselines: dict[str, float]
     ) -> None:
-        """Read new usage from Spoolman, then push ReSpool's figures."""
+        """Read new usage from Spoolman (when asked to), then push ReSpool's figures.
+
+        Without reading usage, Spoolman is a copy: ReSpool's remaining weight is
+        sent when it changes in ReSpool, and use another program records in
+        Spoolman (a print host's Spoolman plugin) is neither charged nor undone
+        every minute: ReSpool's own figure replaces it at its next change.
+        """
         spool_id = entry.id
+        reads_usage = self.manager.spoolman_reads_usage
         used = to_float(remote_spool.get("used_weight")) or 0.0
         baseline = baselines.get(spool_id)
-        if baseline is not None and used - baseline > USE_EPSILON_G and not entry.archived:
+        if (
+            reads_usage
+            and baseline is not None
+            and used - baseline > USE_EPSILON_G
+            and not entry.archived
+        ):
             self.manager.registry.consume(spool_id, used - baseline, "spoolman", entry.slot_id)
         baselines[spool_id] = used
+        pushed: dict[str, float] = self.state["pushed"]
         wanted = self._spool_payload(entry, create=False)
         changes: dict[str, Any] = {}
         for key, value in wanted.items():
             if key == "remaining_weight":
                 current = to_float(remote_spool.get("remaining_weight"))
+                last = pushed.get(spool_id)
+                if not reads_usage and last is not None and abs(last - value) <= 0.5:
+                    continue
                 if current is None or abs(current - value) > 0.5:
                     changes[key] = value
+                else:
+                    pushed[spool_id] = value
             elif key == "extra":
                 if _extra_respool_id(remote_spool) != spool_id:
                     changes[key] = value
@@ -368,6 +391,8 @@ class SpoolmanMirror:
                 "spool", int(remote_spool["id"]), {"initial_weight": changes.pop("initial_weight")}
             )
         result = await self.client.patch("spool", int(remote_spool["id"]), changes)
+        if "remaining_weight" in changes:
+            pushed[spool_id] = changes["remaining_weight"]
         if isinstance(result, dict):
             baselines[spool_id] = to_float(result.get("used_weight")) or 0.0
 

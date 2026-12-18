@@ -178,7 +178,7 @@ async def test_mirror_creates_and_is_idempotent(
 async def test_mirror_reads_usage_and_pushes_measurements(
     hass: HomeAssistant, spoolman: FakeSpoolman
 ) -> None:
-    await setup_respool(hass, {"spoolman_url": URL})
+    await setup_respool(hass, {"spoolman_url": URL, "spoolman_read_usage": True})
     await apply(hass, {"type": "upsert", "spool": spool_record()})
     await sync(hass)
     remote_id = int(alias(hass))
@@ -207,6 +207,47 @@ async def test_mirror_reads_usage_and_pushes_measurements(
     patches = [p for m, path, p in spoolman.calls if m == "PATCH"]
     assert patches[-2] == {"initial_weight": 2000}
     assert spoolman.spools[remote_id]["initial_weight"] == 2000
+
+
+async def test_copy_only_by_default(hass: HomeAssistant, spoolman: FakeSpoolman) -> None:
+    """Without reading usage, Spoolman is a copy of ReSpool's figures."""
+    await setup_respool(hass, {"spoolman_url": URL})
+    assert manager(hass).spoolman_reads_usage is False
+    await apply(hass, {"type": "upsert", "spool": spool_record()})
+    await sync(hass)
+    remote_id = int(alias(hass))
+
+    # A print host's Spoolman plugin records 25 g mid-print: not charged here,
+    # and not undone every minute either.
+    spoolman.spools[remote_id]["used_weight"] = 25.0
+    count = len(spoolman.calls)
+    await sync(hass)
+    await sync(hass)
+    entry = manager(hass).registry.spools[SPOOL_ID]
+    assert entry.consumed_g == 0
+    assert not [c for c in spoolman.calls[count:] if c[0] == "PATCH"]
+    assert spoolman.spools[remote_id]["used_weight"] == 25.0
+
+    # ReSpool's own count (the print, charged when it ends) replaces it.
+    await apply(hass, {"type": "consume", "id": SPOOL_ID, "grams": 30})
+    await sync(hass)
+    assert spoolman.spools[remote_id]["used_weight"] == 30.0
+    await sync(hass)
+    assert manager(hass).registry.spools[SPOOL_ID].consumed_g == 30.0
+
+    # A weighing is pushed too.
+    await apply(hass, {"type": "measure", "id": SPOOL_ID, "measured_g": 600})
+    await sync(hass)
+    assert spoolman.spools[remote_id]["used_weight"] == 400.0
+
+
+async def test_entries_from_before_the_option_keep_reading(hass: HomeAssistant) -> None:
+    from custom_components.respool.const import spoolman_reads_usage
+
+    assert spoolman_reads_usage({"spoolman_url": URL}) is True
+    assert spoolman_reads_usage({"spoolman_url": URL, "spoolman_read_usage": False}) is False
+    assert spoolman_reads_usage({"spoolman_url": None, "spoolman_read_usage": True}) is False
+    assert spoolman_reads_usage({}) is False
 
 
 async def test_mirror_adopts_and_recreates(hass: HomeAssistant, spoolman: FakeSpoolman) -> None:
@@ -275,7 +316,7 @@ async def test_unreachable_raises_repair_and_recovers(
 ) -> None:
     await setup_respool(hass, {"spoolman_url": "http://user:secret@spoolman.local:7912/"})
     info = manager(hass).info()["spoolman"]
-    assert info == {"enabled": True, "url": "http://spoolman.local:7912/"}
+    assert info == {"enabled": True, "read_usage": False, "url": "http://spoolman.local:7912/"}
     spoolman.down = True
     await sync(hass)
     issue = ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_SPOOLMAN_UNREACHABLE)

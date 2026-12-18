@@ -4,6 +4,10 @@ Each `tests/fixtures/field/<adapter>/<case>.json` holds the devices, registry
 entries and states of a printer, in the shape of the `printer_integrations`
 section of ReSpool's diagnostics, then the spools and bindings to start with,
 the later states to replay, and the slots and charges expected at the end.
+`entry_data` gives a printer integration's config entry data (made up: never
+a real address or key), and a step's `http` what the printer's own API
+answers from then on (OctoPrint's /api/job, from the adapter's `jobs` in
+diagnostics).
 """
 
 from __future__ import annotations
@@ -25,6 +29,7 @@ from pytest_homeassistant_custom_component.common import (
 from pytest_homeassistant_custom_component.components.diagnostics import (
     get_diagnostics_for_config_entry,
 )
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 
 from custom_components.respool.adapters import ADAPTER_CLASSES
@@ -65,7 +70,9 @@ async def build_printers(hass: HomeAssistant, case: dict[str, Any]) -> dict[str,
     entities = case.get("entities", [])
     entries: dict[str, MockConfigEntry] = {}
     for platform in sorted({e["platform"] for e in entities}):
-        entries[platform] = MockConfigEntry(domain=platform, title=platform)
+        entries[platform] = MockConfigEntry(
+            domain=platform, title=platform, data=case.get("entry_data", {}).get(platform, {})
+        )
         entries[platform].add_to_hass(hass)
         hass.config.components.add(platform)
     device_platform = {e["device_id"]: e["platform"] for e in entities if e.get("device_id")}
@@ -113,7 +120,9 @@ def test_every_adapter_has_a_field_case() -> None:
     [(p.parent.name, json.loads(p.read_text())) for p in CASES],
     ids=[f"{p.parent.name}/{p.stem}" for p in CASES],
 )
-async def test_field_report(hass: HomeAssistant, adapter: str, case: dict[str, Any]) -> None:
+async def test_field_report(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, adapter: str, case: dict[str, Any]
+) -> None:
     devices = await build_printers(hass, case)
     case = substitute(case, devices)
 
@@ -139,6 +148,11 @@ async def test_field_report(hass: HomeAssistant, adapter: str, case: dict[str, A
     await hass.async_block_till_done()
 
     for step in case.get("steps", []):
+        if "http" in step:
+            # What a printer's own API answers from now on (OctoPrint's /api/job).
+            aioclient_mock.clear_requests()
+            for answer in step["http"]:
+                aioclient_mock.get(answer["url"], json=answer.get("json"))
         set_states(hass, step.get("states", []))
         await hass.async_block_till_done()
         if seconds := step.get("advance"):

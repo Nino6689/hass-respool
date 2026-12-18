@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 – 2026-12-17
+## 0.2.0 – 2026-12-18
 
 Less dependent on one brand: printers without a reel reader, printers no
 adapter covers, and integrations that publish slots themselves.
@@ -17,8 +17,19 @@ adapter covers, and integrations that publish slots themselves.
   1.15.1): an active spool per printer, charged from each print's filament
   used when it completes, is cancelled or fails. Copes with the figure
   restarting at a new print, unavailable states and restarts of Home
-  Assistant mid-print; leaves usage to Spoolman when Moonraker already
-  reports the assigned spool there.
+  Assistant mid-print. Leaves usage to Spoolman only with **Read usage from
+  Spoolman** on and Moonraker reporting the assigned spool there.
+- OctoPrint adapter (core `octoprint`): an active spool per printer, charged
+  when the print ends from OctoPrint's filament estimate for the file times
+  the share printed. ReSpool reads `/api/job` with the OctoPrint
+  integration's connection, during a print only, and never sends a command.
+  SD card prints have no estimate and are not charged.
+- Spoolman is optional for every printer. ReSpool counts Moonraker and
+  OctoPrint prints itself; Spoolman gets a copy. New option **Read usage from
+  Spoolman** (`spoolman.read_usage` in `respool/info`): off for new installs,
+  on for existing ones with a Spoolman URL. With it off, ReSpool's remaining
+  weight is sent when it changes and use another program records in
+  Spoolman is not charged.
 - Custom slots: describe a slot of any printer with its entities (material,
   reel loaded, colour, filament left, filament used, printing) from
   ReSpool's integration page; add, edit and delete them as config

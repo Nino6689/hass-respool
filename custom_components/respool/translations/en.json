@@ -10,7 +10,7 @@
         },
         "data_description": {
           "low_threshold_pct": "A spool counts as running low at or below this share of its full weight.",
-          "spoolman_url": "For example http://192.168.1.20:7912. ReSpool copies your spools to Spoolman and reads usage reported there (Klipper and Moonraker). Leave empty to skip."
+          "spoolman_url": "For example http://192.168.1.20:7912. Optional: ReSpool counts usage itself, and keeps a copy of your spools in Spoolman for tools that read it. Leave empty to skip."
         }
       }
     },
@@ -30,6 +30,7 @@
         "data": {
           "low_threshold_pct": "Running low at",
           "spoolman_url": "Spoolman URL (optional)",
+          "spoolman_read_usage": "Read usage from Spoolman",
           "allow_printer_writes": "Let ReSpool write to printers",
           "adapter_anycubic": "Anycubic ACE",
           "adapter_bambu": "Bambu Lab AMS",
@@ -37,6 +38,7 @@
           "adapter_elegoo": "Elegoo",
           "adapter_prusalink": "PrusaLink",
           "adapter_moonraker": "Moonraker (Klipper)",
+          "adapter_octoprint": "OctoPrint",
           "adapter_contract": "ReSpool slot contract",
           "adapter_custom": "Custom slots",
           "adapter_manual": "Manual slots"
@@ -44,6 +46,7 @@
         "data_description": {
           "low_threshold_pct": "A spool counts as running low at or below this share of its full weight.",
           "spoolman_url": "Leave empty to stop mirroring to Spoolman.",
+          "spoolman_read_usage": "Off: ReSpool counts every print itself and Spoolman shows ReSpool's figures. On: use that another program records in Spoolman (a Moonraker or OctoPrint Spoolman plugin) is charged here too, and ReSpool leaves those printers' prints to Spoolman so nothing is counted twice. Only with a Spoolman URL.",
           "allow_printer_writes": "When you assign a spool to a slot, set the slot's material, colour and spool weight through the printer's integration where it offers an action.",
           "adapter_anycubic": "Read ACE slots from the Anycubic Cloud & LAN integration.",
           "adapter_bambu": "Read AMS trays from the Bambu Lab integration (ha-bambulab).",
@@ -51,6 +54,7 @@
           "adapter_elegoo": "Read Canvas trays and per-print grams from the Elegoo integration. Not tested on a printer.",
           "adapter_prusalink": "Show the loaded material of PrusaLink printers. PrusaLink reports no filament use.",
           "adapter_moonraker": "One active spool per Klipper printer from the Moonraker integration. Each print's filament use is charged to the spool you assign. Not tested on a printer.",
+          "adapter_octoprint": "One active spool per OctoPrint printer. Each print is charged from OctoPrint's filament estimate for the file and the share printed, read with the OctoPrint integration's connection. Not tested on a printer.",
           "adapter_contract": "Slots from any printer integration that follows the ReSpool slot contract (an entity attribute respool_slot_contract), with no brand adapter needed.",
           "adapter_custom": "Slots you describe with entities of any printer: Add custom slot on ReSpool's integration page.",
           "adapter_manual": "Named slots you create for printers Home Assistant can't see."

@@ -19,7 +19,8 @@ verified on a printer.
   for `filament_used`.
 * `spool_id` (sensor.py#L889-911): Spoolman's active spool, only created when
   Moonraker has Spoolman set up. Moonraker then reports usage to Spoolman
-  itself.
+  itself. ReSpool counts the print anyway, unless the user turned on "Read
+  usage from Spoolman" and the bound spool is the one Moonraker reports.
 * QIDI Box slots (`box_slot{n}_filament`) and Snapmaker U1 extruder sensors
   (`e{n}_filament_info`) exist for those printers only; this adapter does not
   read them yet.
@@ -112,8 +113,12 @@ class MoonrakerAdapter(EntityAdapter):
         return value if value and value.isdigit() else None
 
     def _spoolman_charges(self, device_id: str) -> bool:
-        """Return True when Spoolman already counts this printer's use of the bound spool."""
-        if not self.manager.spoolman_url:
+        """Return True when ReSpool reads this printer's use of the bound spool from Spoolman.
+
+        Only with "Read usage from Spoolman" on. With it off ReSpool counts the
+        print itself, and Spoolman's figure is replaced by ReSpool's.
+        """
+        if not self.manager.spoolman_reads_usage:
             return False
         reported = self._spoolman_spool(device_id)
         spool = self.manager.registry.spool_in_slot(active_slot_id(self.key, device_id))

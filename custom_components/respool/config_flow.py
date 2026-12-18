@@ -46,6 +46,7 @@ from .const import (
     CONF_REMAINING_ENTITY,
     CONF_REMAINING_UNIT,
     CONF_SPOOLMAN_URL,
+    CONF_SPOOLMAN_USAGE,
     CONF_USED_ENTITY,
     CONF_USED_MEASURE,
     CONF_USED_MODE,
@@ -59,6 +60,7 @@ from .const import (
     REMAINING_GRAMS,
     REMAINING_PERCENT,
     SUBENTRY_CUSTOM_SLOT,
+    spoolman_reads_usage,
 )
 from .spoolman import NotSpoolman, SpoolmanError, async_validate_spoolman, normalise_url
 
@@ -92,6 +94,7 @@ def default_options() -> dict[str, Any]:
     return {
         CONF_LOW_THRESHOLD: DEFAULT_LOW_THRESHOLD,
         CONF_SPOOLMAN_URL: None,
+        CONF_SPOOLMAN_USAGE: False,
         CONF_ALLOW_WRITES: True,
         **{f"{CONF_ADAPTER_PREFIX}{key}": True for key in ADAPTER_KEYS},
     }
@@ -150,6 +153,10 @@ class RespoolOptionsFlow(OptionsFlow):
         """Show the options."""
         errors: dict[str, str] = {}
         current = default_options() | dict(self.config_entry.options)
+        # An entry from before the option that had a Spoolman URL read usage
+        # from Spoolman: show that. Any other entry starts with it off.
+        if CONF_SPOOLMAN_USAGE not in self.config_entry.options:
+            current[CONF_SPOOLMAN_USAGE] = spoolman_reads_usage(self.config_entry.options)
         if user_input is not None:
             url, error = await check_spoolman(self.hass, user_input.get(CONF_SPOOLMAN_URL))
             if error:
@@ -162,6 +169,7 @@ class RespoolOptionsFlow(OptionsFlow):
         fields: dict[Any, Any] = {
             vol.Required(CONF_LOW_THRESHOLD): THRESHOLD_SELECTOR,
             vol.Optional(CONF_SPOOLMAN_URL): URL_SELECTOR,
+            vol.Required(CONF_SPOOLMAN_USAGE): BooleanSelector(),
             vol.Required(CONF_ALLOW_WRITES): BooleanSelector(),
         }
         for key in ADAPTER_KEYS:
