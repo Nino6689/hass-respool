@@ -1,3 +1,5 @@
 pytest-homeassistant-custom-component==0.13.375
 pytest-cov
 ruff
+# 10.0 dropped what the Home Assistant 2026.10 test plugin patches.
+habluetooth<10
