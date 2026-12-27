@@ -53,7 +53,8 @@ add fields; a later version that changes a meaning will raise the number.
 * **Usage.** Increases of the cumulative grams are charged to the spool in
   the slot (`respool_consumed` with `source: "contract"`). A drop is taken as
   a new reel and charges nothing. Increases while Home Assistant was down are
-  charged at the next start.
+  charged at the next start. Report them as the print goes on, not only when
+  it ends: that is how a reel swapped mid-print gets only what it fed.
 * **Swaps.** Make the used grams unavailable while the printer can't be
   reached (the slot's state, or the named sensor's). ReSpool can then tell
   that a reel was swapped in the gap. What the slot reports in the first two

@@ -58,11 +58,28 @@ break it. Printers with more than one unit (two ACEs, several AMS units) are
 supported. When ReSpool can't tell which reel was used, it charges nothing
 rather than guess.
 
-That includes a reel swapped while the printer is offline: what the printer
-still reports for the slot in the first two minutes after it returns may be
-the old reel's or the new one's, so neither is charged. A notice under
-**Settings → Repairs** gives the grams. Weigh the reel, or add them with
-`respool.consume`.
+### Swapping a reel during a print
+
+Each reel is charged what it fed. The split is made at the moment ReSpool
+learns of the swap: when the printer reports the slot empty or another tag in
+it, or else when you assign the new reel. So assign it when you put it in.
+Correcting a wrong assignment during a print splits that print too.
+
+- **Klipper, OctoPrint, Creality, custom slots and the slot contract** count
+  up during the print; the old reel gets what was counted until then.
+- **Anycubic, Bambu Lab and Elegoo** give one figure per slot when the print
+  ends. ReSpool divides it by how far the print had got while that slot was
+  feeding: by extruded length on Anycubic, by percent done on Bambu Lab and
+  Elegoo. Percent done is not filament used, so there the split is an
+  estimate. The total is always the printer's own.
+
+What was used out of sight is charged to neither reel. If a reel is swapped
+while the printer is offline, that is what was printed until it is back, and
+what it reports in the first two minutes after that. The same goes for the
+whole print if nothing shows how far it had got. A notice under **Settings →
+Repairs** gives the grams. Weigh the reel, or add them with `respool.consume`.
+
+### What each printer offers
 
 Support levels (the app shows each adapter's level, from `support` in
 `respool/info`):
@@ -80,7 +97,7 @@ but has no reel reader (Klipper, or a custom slot without a material entity),
 gets one *active spool* slot (`"kind": "active"`). ReSpool can't see which
 reel is loaded, so you assign it in the app or with `respool.assign_to_slot`;
 it stays assigned until you change it, and each finished or stopped print is
-charged to it.
+charged to it. Change it during a print and the print is split.
 
 | Printer integration | Slots | Usage | Writes to the printer |
 | --- | --- | --- | --- |

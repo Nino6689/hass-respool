@@ -309,7 +309,7 @@ class CustomSlotAdapter(EntityAdapter):
         """Behind while the used or the printing entity has no value."""
         return self.reporting((self.key, slot_id.split(":")[1]), "used", "printing")
 
-    def reel_leaves_late(self, slot_id: str, spool_id: str) -> bool:
+    def reel_leaves(self, slot_id: str, spool_id: str, late: bool) -> bool:
         """Charge the reel what the open print was seen to use."""
         if (meter := self.meters.get(slot_id.split(":")[1])) is not None:
             meter.release()

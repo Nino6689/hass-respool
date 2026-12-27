@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.3 – 2026-12-27
+
+- A print during which a reel is swapped is now split between the reels.
+  Before, the reel in the slot when the print ended was charged for all of it.
+  - Klipper, OctoPrint and custom slots with a printing entity: the old reel
+    is charged what had been counted until the swap.
+  - Anycubic, Bambu Lab and Elegoo report grams only when the print ends.
+    ReSpool divides them by how far the print had got: by extruded length on
+    Anycubic (it needs the `job_filament_used` sensor), by percent done on
+    Bambu Lab and Elegoo, where the split is an estimate.
+- A reel swapped while the printer is offline during a print: only what was
+  printed out of sight is charged to neither reel. In 0.2.2 that was the whole
+  print on Bambu Lab and Elegoo; on Anycubic the new reel could be charged for
+  all of it.
+
 ## 0.2.2 – 2026-12-27
 
 - Fixed: usage that arrived after a reel was swapped was charged to the new

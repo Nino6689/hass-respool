@@ -188,7 +188,8 @@ Fired on the HA bus for automations:
 * `respool_consumed` – `{id, grams, source, slot_id}`
 * `respool_unassigned` – `{slot_id, grams, source, left_id}`: usage charged to no
   spool, because spool `left_id` left the slot while the printer was offline or only
-  just back, and the printer reported these grams afterwards
+  just back, or during a print that did not show how far it had got, and the printer
+  reported these grams afterwards
 
 ## 6. Without the integration
 

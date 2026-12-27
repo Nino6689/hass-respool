@@ -508,22 +508,6 @@ async def test_moonraker_splits_what_it_saw(hass: HomeAssistant, clock: Clock) -
     assert [e.data["grams"] for e in events] == [pytest.approx(4 * metre, abs=0.1)]
 
 
-async def test_moonraker_swap_during_a_print_it_can_see(hass: HomeAssistant) -> None:
-    """Unchanged: the spool assigned when a print ends is charged all of it."""
-    printer = add_from_fixture(hass, "moonraker_voron.json")
-    await setup_respool(hass)
-    slot_id = f"moonraker:{printer.printer_device.id}:active:0:0"
-    await two_reels(hass, slot_id)
-    state, used = printer.entities["print_state"], printer.entities["filament_used"]
-    await states(hass, (state, "printing"))
-    await states(hass, (used, "10"))
-    await apply(hass, assign(B, slot_id))
-    await states(hass, (used, "20"))
-    await states(hass, (state, "complete"))
-    await settle(hass)
-    assert used_g(hass) == (0.0, pytest.approx(59.7, abs=0.2))
-
-
 async def test_octoprint_ended_out_of_sight(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
@@ -577,14 +561,15 @@ async def test_bambu_ended_out_of_sight(hass: HomeAssistant, offline: str, weigh
     await states(hass, (status, offline))
     await apply(hass, assign(B, slot_id))
     await states(hass, (status, "finish"))
-    assert used_g(hass) == (0.0, 0.0)
-    grams = 250.0 if weights else 100.0
-    assert [e.data["grams"] for e in events] == [grams]
+    # The drop in remain was seen with A in; the grams all came at the end.
+    seen = 0.0 if weights else 100.0
+    assert used_g(hass) == (seen, 0.0)
+    assert [e.data["grams"] for e in events] == ([250.0] if weights else [])
     # The next print is B's.
     await start(30.0)
     await states(hass, (tray, "Bambu PLA Basic", {"remain": remain - 13}))
     await states(hass, (status, "finish"))
-    assert used_g(hass) == (0.0, 30.0)
+    assert used_g(hass) == (seen, 30.0)
 
 
 async def test_bambu_swap_with_no_print_open(hass: HomeAssistant) -> None:

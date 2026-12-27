@@ -213,7 +213,7 @@
     },
     "usage_unassigned": {
       "title": "{grams} g was not charged to a spool",
-      "description": "{spool} left {slot} while the printer was offline or had only just come back. The printer then reported {grams} g for that slot. ReSpool can't tell which reel used it, so it charged neither.\n\nWeigh {spool}, or add the grams to a spool yourself with the action `respool.consume`. This notice clears when {spool} is weighed or charged by hand."
+      "description": "{spool} left {slot} while the printer was offline or had only just come back, or during a print that did not show how far it had got. The printer then reported {grams} g for that slot. ReSpool can't tell which reel used it, so it charged neither.\n\nWeigh {spool}, or add the grams to a spool yourself with the action `respool.consume`. This notice clears when {spool} is weighed or charged by hand."
     },
     "write_refused": {
       "title": "ReSpool could not write to {printer}",

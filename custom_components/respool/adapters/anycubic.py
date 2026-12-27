@@ -13,6 +13,10 @@ services.yaml were consulted, no code was taken from that GPL project):
 * sensor `ace_slot_N_filament_remaining`: grams left by the integration's
   estimate. Disabled by default.
 * number `ace_slot_N_spool_weight`: the reel's start weight in grams.
+* On the printer: binary_sensor `job_in_progress` (also on while paused) and
+  sensor `job_filament_used`, the length extruded so far in millimetres. On
+  each ACE, sensor `ace_loaded_slot`, 1-4 (second ACE: `secondary_…`): the
+  slot that feeds. `filament_used` steps once, when the print ends.
 * binary_sensor `printer_online`, on the printer. A printer in the cloud keeps
   its last figures while it is offline.
 * sensor `ace_spools` (second ACE: `secondary_ace_spools`): `active` while the
@@ -35,7 +39,7 @@ import re
 import time
 from typing import Any
 
-from homeassistant.core import State
+from homeassistant.core import State, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 import voluptuous as vol
@@ -44,6 +48,7 @@ from ..const import ADAPTER_ANYCUBIC, LOGGER, SUPPORT_VERIFIED
 from ..models import Slot, SpoolEntry, to_float
 from .base import EntityAdapter, Tracked, WriteError, device_label, state_value
 from .common import hex6, material_base, rgb
+from .shares import PrintShares
 
 DOMAIN = "anycubic_cloud"
 SLOTS_PER_ACE = 4
@@ -51,6 +56,7 @@ ONLINE_KEY = "printer_online"
 # The sensors that say whether an ACE reports its slots, by unit.
 UNIT_KEYS = {"ace_spools": 0, "secondary_ace_spools": 1}
 UNIT_REPORTING = "active"
+LOADED_KEYS = {"ace_loaded_slot": 0, "secondary_ace_loaded_slot": 1}
 KEY_RE = re.compile(r"(?:^|-)ace_slot_(\d+)(?:_(filament_used|filament_remaining|spool_weight))?$")
 ROLE_BY_SUFFIX = {
     None: ("sensor", "slot"),
@@ -108,14 +114,19 @@ class AnycubicAdapter(EntityAdapter):
         """Recognise ACE slot entities by translation key, else by unique_id."""
         name = entry.translation_key or str(entry.unique_id or "").rsplit("-", 1)[-1]
         if entry.domain == "binary_sensor":
-            if name != ONLINE_KEY or entry.device_id is None:
+            role = {ONLINE_KEY: "online", "job_in_progress": "job"}.get(name)
+            if role is None or entry.device_id is None:
                 return None
-            return ("printer", entry.device_id), "online"
+            return ("printer", entry.device_id), role
         printer_id = device.via_device_id if device and device.via_device_id else entry.device_id
         if printer_id is None:
             return None
         if entry.domain == "sensor" and name in UNIT_KEYS:
             return ("unit", printer_id, UNIT_KEYS[name]), "reporting"
+        if entry.domain == "sensor" and name in LOADED_KEYS:
+            return ("unit", printer_id, LOADED_KEYS[name]), "loaded"
+        if entry.domain == "sensor" and name == "job_filament_used":
+            return ("printer", printer_id), "length"
         match = None
         if entry.translation_key:
             match = KEY_RE.search(entry.translation_key)
@@ -248,10 +259,75 @@ class AnycubicAdapter(EntityAdapter):
         if refilled or self.manager.reports_other_reel(slot_id):
             LOGGER.debug("%s now counts another reel; charged nothing", tracked.entity_id)
             return
+        if PrintShares(self, tracked.group[1]).noted(slot_id):
+            # Reels were swapped during the print. Its final length may be
+            # written just after this figure, in the same update: wait for it.
+            self.hass.loop.call_soon(self._charge_split, slot_id, grams)
+            return
         self.manager.charge_slot(slot_id, grams, self.key)
+
+    @callback
+    def _charge_split(self, slot_id: str, grams: float) -> None:
+        """Divide a finished print between the reels its slot held."""
+        shares = PrintShares(self, slot_id.split(":")[1]).split(slot_id)
+        self.manager.charge_shares(slot_id, grams, self.key, shares)
+
+    def _length(self, printer_id: str) -> float | None:
+        return to_float(
+            state_value(self.get_state(self.roles(("printer", printer_id)).get("length")))
+        )
+
+    def _feeding(self, printer_id: str) -> str | None:
+        """Return the slot that is feeding, when exactly one ACE says so."""
+        slots = []
+        for unit in LOADED_KEYS.values():
+            loaded = self.roles(("unit", printer_id, unit)).get("loaded")
+            number = to_float(state_value(self.get_state(loaded)))
+            if number is not None and number >= 1:
+                index = (int(number) - 1) % SLOTS_PER_ACE
+                slots.append(f"{self.key}:{printer_id}:ace:{unit}:{index}")
+        return slots[0] if len(slots) == 1 else None
+
+    def _follow_length(self, printer_id: str) -> None:
+        PrintShares(self, printer_id).reached(self._length(printer_id), self._feeding(printer_id))
+
+    def _follow_job(self, printer_id: str, job: str | None, was: str | None = None) -> None:
+        """Follow whether a print is on; unknown while the printer is away."""
+        if job is None:
+            return
+        shares = PrintShares(self, printer_id)
+        if job == "on" and was == "off" and self._length(printer_id) is None:
+            # A new print without a length yet; else its length falling back tells.
+            shares.start()
+        shares.data["printing"] = job == "on"
+        self.save_state()
+
+    def reel_leaves(self, slot_id: str, spool_id: str, late: bool) -> bool:
+        """Note how far the print had got: all its grams arrive at once, at the end."""
+        shares = PrintShares(self, slot_id.split(":")[1])
+        if not shares.data.get("printing"):
+            return True
+        shares.leaves(slot_id, spool_id, late)
+        return False
+
+    @callback
+    def _slot_emptied(self, group: tuple[Any, ...]) -> None:
+        """Note when a slot runs empty during a print: its reel may be unassigned much later."""
+        slot_id = self.slot_id_for(group)
+        shares = PrintShares(self, group[1])
+        if (
+            shares.data.get("printing")
+            and state_value(self.get_state(self.roles(group).get("slot"))) is None
+            and self.usage_live(slot_id)
+        ):
+            shares.emptied(slot_id)
 
     def on_discovered(self) -> None:
         """Seed the used counters; charge what was used while ReSpool was not running."""
+        for printer_id in {group[1] for group in self.groups() if group[0] == "printer"}:
+            job = self.roles(("printer", printer_id)).get("job")
+            self._follow_job(printer_id, state_value(self.get_state(job)))
+            self._follow_length(printer_id)
         for tracked in self.tracked.values():
             if tracked.role != "used":
                 continue
@@ -270,6 +346,16 @@ class AnycubicAdapter(EntityAdapter):
         roles = self.roles(tracked.group)
         if tracked.role == "weight":
             self._rebase_until[tracked.group] = time.monotonic() + REBASE_SECONDS
+            return
+        if tracked.role == "job":
+            self._follow_job(tracked.group[1], state_value(new_state), state_value(old_state))
+            return
+        if tracked.role == "length":
+            self._follow_length(tracked.group[1])
+            return
+        if tracked.role == "slot" and state_value(new_state) is None:
+            # Once the whole update is in: the ACE itself may have gone.
+            self.hass.loop.call_soon(self._slot_emptied, tracked.group)
             return
         if tracked.role == "used":
             new = to_float(state_value(new_state))

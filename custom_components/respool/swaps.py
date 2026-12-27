@@ -79,26 +79,31 @@ class SwapWatch:
 
     @callback
     def reel_leaves(self, entry: SpoolEntry, slot_id: str) -> None:
-        """Remember a reel that leaves a slot whose figures are behind."""
+        """Tell the adapter a reel leaves; remember it if the slot's figures are behind."""
         self.follow([slot_id])
-        if not self.late(slot_id):
-            return
+        late = self.late(slot_id)
         adapter = self._manager.adapters.get(slot_id.split(":", 1)[0])
-        if adapter is None or not adapter.reel_leaves_late(slot_id, entry.id):
+        if adapter is None:
+            return
+        try:
+            outstanding = adapter.reel_leaves(slot_id, entry.id, late)
+        except Exception:  # noqa: BLE001 - the spool must still be free to go
+            LOGGER.exception("ReSpool %s adapter failed on a reel leaving %s", adapter.key, slot_id)
+            outstanding = True
+        if not late or not outstanding:
             return
         # The first reel to leave is the one the outstanding usage may be from.
         self._registry.swaps.setdefault(slot_id, entry.id)
         self._registry.async_schedule_save()
 
-    def left_reel(self, slot_id: str, noted: str | None = None) -> str | None:
+    def left_reel(self, slot_id: str) -> str | None:
         """Return the reel that left when usage reported now can't be attributed.
 
-        `noted` is the reel an adapter saw leave during the print it charges.
         None means the usage belongs to the reel in the slot.
         """
         occupant = self._registry.spool_in_slot(slot_id)
-        left = noted
-        if left is None and self.late(slot_id):
+        left = None
+        if self.late(slot_id):
             left = self._registry.swaps.get(slot_id)
             if left is None and self._manager.reports_other_reel(slot_id):
                 # Swapped while the printer was out of sight; the binding follows.

@@ -14,6 +14,8 @@ Shapes relied on, read from danielcherubini/elegoo-homeassistant main at
 * Canvas: `a{n}_attributes` (state = filament type, attribute `enabled`),
   `a{n}_color` (#RRGGBB), `active_tray_id` ("00"-"03"),
   `print_status` (translation_key print_status; idle, printing, complete...).
+* `percent_complete` (definitions.py#L797): percent done, None outside a print
+  (sdcp/models/status.py#L98-122).
 """
 
 from __future__ import annotations
@@ -30,6 +32,7 @@ from ..const import ADAPTER_ELEGOO, LOGGER
 from ..models import Slot, to_float
 from .base import EntityAdapter, Tracked, device_label, state_value
 from .common import hex6
+from .shares import PrintShares
 
 DOMAIN = "elegoo_printer"
 SLOT_RE = re.compile(r"_a([1-4])_(grams|attributes|color)$")
@@ -63,6 +66,8 @@ class ElegooAdapter(EntityAdapter):
             return group, f"{match.group(2)}_{match.group(1)}"
         if unique_id.endswith("_active_tray_id"):
             return group, "active_tray"
+        if unique_id.endswith("_percent_complete"):
+            return group, "progress"
         if entry.translation_key == "print_status" or unique_id.endswith("_print_status"):
             return group, "status"
         return None
@@ -137,12 +142,22 @@ class ElegooAdapter(EntityAdapter):
         """Behind while the print status is unavailable."""
         return self.reporting(("printer", slot_id.split(":")[1]), "status")
 
-    def reel_leaves_late(self, slot_id: str, spool_id: str) -> bool:
-        """Note the swap in the print: all its grams arrive at once, at the end."""
-        job = self._job(slot_id.split(":")[1])
-        job.setdefault("swapped", {}).setdefault(slot_id, spool_id)
-        self.save_state()
+    def reel_leaves(self, slot_id: str, spool_id: str, late: bool) -> bool:
+        """Note how far the print had got: all its grams arrive at once, at the end."""
+        device_id = slot_id.split(":")[1]
+        status = self.roles(("printer", device_id)).get("status")
+        if late or (status is not None and state_value(self.get_state(status)) not in IDLE_STATES):
+            PrintShares(self, device_id).leaves(slot_id, spool_id, late)
         return False
+
+    def _reached(self, device_id: str, percent: float | None) -> None:
+        """Follow the print's progress and the tray it feeds from."""
+        roles = self.roles(("printer", device_id))
+        tray = state_value(self.get_state(roles.get("active_tray")))
+        feeding = (
+            f"{self.key}:{device_id}:canvas:0:{int(tray)}" if tray and tray.isdigit() else None
+        )
+        PrintShares(self, device_id).reached(percent, feeding)
 
     def _job(self, device_id: str) -> dict[str, Any]:
         return self.state.setdefault("jobs", {}).setdefault(device_id, {"trays": [], "charged": []})
@@ -160,8 +175,11 @@ class ElegooAdapter(EntityAdapter):
                 job["trays"] = []
                 if old is not None:
                     # Seen to start: this print is all after any earlier swap.
-                    job.pop("swapped", None)
+                    PrintShares(self, device_id).start()
                 self.save_state()
+            return
+        if tracked.role == "progress":
+            self._reached(device_id, to_float(state_value(new_state)))
             return
         if tracked.role == "active_tray":
             value = state_value(new_state)
@@ -193,6 +211,7 @@ class ElegooAdapter(EntityAdapter):
         job = self._job(device_id)
         tools: dict[int, float] = {}
         task_ids = set()
+        whole = False
         for role, tracked in roles.items():
             if not role.startswith("grams_"):
                 continue
@@ -202,6 +221,7 @@ class ElegooAdapter(EntityAdapter):
                 continue
             if state.attributes.get("usage") not in CHARGED_USAGE:
                 continue
+            whole = state.attributes.get("usage") == "whole_print"
             task_ids.add(str(state.attributes.get("task_id") or ""))
             tools[int(role.split("_")[1]) - 1] = grams
         if not tools or len(task_ids) != 1 or "" in task_ids:
@@ -210,22 +230,38 @@ class ElegooAdapter(EntityAdapter):
         if task_id in job["charged"]:
             return
         job["charged"] = [*job["charged"], task_id][-KEEP_TASKS:]
-        swapped = job.pop("swapped", {})
+        shares = PrintShares(self, device_id)
+        if whole and "progress" in roles:
+            self._reached(device_id, 100.0)
         self.save_state()
 
+        def charge(slot_id: str, grams: float) -> None:
+            self.manager.charge_shares(slot_id, grams, self.key, shares.split(slot_id))
+
+        try:
+            self._charge_tools(device_id, task_id, tools, job, charge)
+        finally:
+            # That print is settled; the next one may start out of sight.
+            shares.start()
+
+    def _charge_tools(
+        self,
+        device_id: str,
+        task_id: str,
+        tools: dict[int, float],
+        job: dict[str, Any],
+        charge: Callable[[str, float], None],
+    ) -> None:
+        """Charge a task's grams per tool to the slots they came from."""
         slots = [s for s in self.slots() if s.slot_id.startswith(f"{self.key}:{device_id}:")]
         if len(slots) == 1 and slots[0].slot_id.endswith(":spool:0:0"):
-            slot_id = slots[0].slot_id
-            self.manager.charge_slot(slot_id, sum(tools.values()), self.key, swapped.get(slot_id))
+            charge(slots[0].slot_id, sum(tools.values()))
             return
         trays = set(job.get("trays") or [])
         if not trays:
             loaded = [s for s in slots if s.loaded]
             if len(tools) == 1 and len(loaded) == 1:
-                slot_id = loaded[0].slot_id
-                self.manager.charge_slot(
-                    slot_id, next(iter(tools.values())), self.key, swapped.get(slot_id)
-                )
+                charge(loaded[0].slot_id, next(iter(tools.values())))
                 return
             LOGGER.info("Elegoo task %s: no tray was seen feeding; charged nothing", task_id)
             return
@@ -242,5 +278,4 @@ class ElegooAdapter(EntityAdapter):
             )
             return
         for tool, tray in mapping.items():
-            slot_id = f"{self.key}:{device_id}:canvas:0:{tray}"
-            self.manager.charge_slot(slot_id, tools[tool], self.key, swapped.get(slot_id))
+            charge(f"{self.key}:{device_id}:canvas:0:{tray}", tools[tool])

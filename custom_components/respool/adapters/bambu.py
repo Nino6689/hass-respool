@@ -45,6 +45,7 @@ from ..const import ADAPTER_BAMBU
 from ..models import Slot, SpoolEntry, to_float
 from .base import EntityAdapter, Tracked, WriteError, device_label, state_value
 from .common import hex6, material_base
+from .shares import PrintShares
 
 DOMAIN = "bambu_lab"
 TRAY_RE = re.compile(r"_tray_([1-9])$")
@@ -268,13 +269,29 @@ class BambuAdapter(EntityAdapter):
         status = self._printer_roles(slot_id.split(":")[1]).get("status")
         return status is None or state_value(self.get_state(status)) not in (None, OFFLINE)
 
-    def reel_leaves_late(self, slot_id: str, spool_id: str) -> bool:
-        """Note the swap in the print: all its grams arrive at once, at the end."""
-        job = self._job(slot_id.split(":")[1])
-        if job is not None:
-            job.setdefault("swapped", {}).setdefault(slot_id, spool_id)
-            self.save_state()
+    def reel_leaves(self, slot_id: str, spool_id: str, late: bool) -> bool:
+        """Note how far the print had got: all its grams arrive at once, at the end."""
+        printer_id = slot_id.split(":")[1]
+        if self._job(printer_id) is not None:
+            for shares in self._shares(printer_id):
+                shares.leaves(slot_id, spool_id, late)
         return False
+
+    def _shares(self, printer_id: str) -> tuple[PrintShares, PrintShares]:
+        """Return the open print's shares, by progress and by drops in remain."""
+        return PrintShares(self, printer_id), PrintShares(self, f"{printer_id}:remain")
+
+    def _feeding(self, printer_id: str) -> str | None:
+        """Return the slot that is feeding, when exactly one tray says so."""
+        active = [
+            self._slot_id(tracked.group)
+            for tracked in self.tracked.values()
+            if tracked.role == "tray"
+            and tracked.group[1] == printer_id
+            and (state := self.get_state(tracked)) is not None
+            and state.attributes.get("active") is True
+        ]
+        return active[0] if len(active) == 1 else None
 
     def _job(self, printer_id: str) -> dict[str, Any] | None:
         return self.state.setdefault("jobs", {}).get(printer_id)
@@ -323,6 +340,7 @@ class BambuAdapter(EntityAdapter):
             progress = to_float(state_value(new_state))
             if progress is not None:
                 job["progress"] = progress
+                self._shares(printer_id)[0].reached(progress, self._feeding(printer_id))
                 self.save_state()
             return
         if tracked.role != "status":
@@ -330,21 +348,27 @@ class BambuAdapter(EntityAdapter):
         status = state_value(new_state)
         if status in RUNNING and job is None:
             progress_tracked = self._printer_roles(printer_id).get("progress")
+            progress = to_float(state_value(self.get_state(progress_tracked))) or 0.0
             self._set_job(
                 printer_id,
                 {
                     "weights": self._print_weights(printer_id),
-                    "progress": to_float(state_value(self.get_state(progress_tracked))) or 0.0,
+                    "progress": progress,
                     "remain_drops": {},
                 },
             )
+            for shares in self._shares(printer_id):
+                shares.start()
+            self._shares(printer_id)[0].reached(progress, self._feeding(printer_id))
         elif job is not None and (status == FINISHED or status in STOPPED):
             self._finish_job(printer_id, job, status == FINISHED)
 
     def _finish_job(self, printer_id: str, job: dict[str, Any], completed: bool) -> None:
         self._set_job(printer_id, None)
         weights = job.get("weights") or {}
-        swapped = job.get("swapped") or {}
+        by_progress, by_remain = self._shares(printer_id)
+        if completed and "progress" in self._printer_roles(printer_id):
+            by_progress.reached(100.0, self._feeding(printer_id))
         if weights:
             factor = 1.0 if completed else max(0.0, min(100.0, job.get("progress", 0.0))) / 100.0
             for name, grams in weights.items():
@@ -353,12 +377,16 @@ class BambuAdapter(EntityAdapter):
                     continue
                 kind, unit_index, tray_index = position
                 slot_id = self._slot_id(("tray", printer_id, kind, unit_index, tray_index))
-                self.manager.charge_slot(slot_id, grams * factor, self.key, swapped.get(slot_id))
+                self.manager.charge_shares(
+                    slot_id, grams * factor, self.key, by_progress.split(slot_id)
+                )
             return
         # The job carried no per-tray weights (e.g. a print from the SD card):
         # fall back to the trays' remain drops seen during the job.
         for slot_id, fraction in (job.get("remain_drops") or {}).items():
-            self.manager.charge_slot_fraction(slot_id, fraction, self.key, swapped.get(slot_id))
+            self.manager.charge_shares(
+                slot_id, fraction, self.key, by_remain.split(slot_id), full=True
+            )
 
     def _tray_changed(
         self, tracked: Tracked, old_state: State | None, new_state: State | None
@@ -385,6 +413,7 @@ class BambuAdapter(EntityAdapter):
             if job is not None:
                 drops = job.setdefault("remain_drops", {})
                 drops[slot_id] = drops.get(slot_id, 0.0) + fraction
+                self._shares(printer_id)[1].fed(fraction, slot_id)
                 self.save_state()
             # Outside a job a remain drop is a recalibration; print weights
             # are the source of truth on this printer.

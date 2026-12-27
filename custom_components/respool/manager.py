@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 import json
 from typing import Any
 
@@ -19,6 +19,7 @@ from homeassistant.util import dt as dt_util
 
 from .adapters import ADAPTER_CLASSES, Adapter, EntityAdapter, WriteError
 from .adapters.common import mm_to_grams
+from .adapters.shares import Share
 from .const import (
     ADAPTER_MANUAL,
     CONF_ADAPTER_PREFIX,
@@ -289,16 +290,14 @@ class RespoolManager:
 
     # ---------------------------------------------------------------- charging
 
-    def charge_slot(self, slot_id: str, grams: float, source: str, left: str | None = None) -> None:
+    def charge_slot(self, slot_id: str, grams: float, source: str) -> None:
         """Charge grams to the spool in a slot; nothing if none is bound.
 
-        `left` is the reel the adapter saw leave, with the printer offline,
-        during the print it charges. Usage that straddles a swap is reported,
-        not charged (swaps.py).
+        Usage that straddles a swap is reported, not charged (swaps.py).
         """
         if grams <= 0:
             return
-        if (gone := self.swaps.left_reel(slot_id, left)) is not None:
+        if (gone := self.swaps.left_reel(slot_id)) is not None:
             self._usage_unassigned(slot_id, grams, source, gone)
             return
         spool = self.registry.spool_in_slot(slot_id)
@@ -309,9 +308,39 @@ class RespoolManager:
             return
         self.registry.consume(spool.id, round(grams, 3), source, slot_id)
 
-    def _reel_used(self, slot_id: str, left: str | None = None) -> SpoolEntry | None:
+    def charge_shares(
+        self,
+        slot_id: str,
+        amount: float,
+        source: str,
+        shares: Iterable[Share],
+        *,
+        full: bool = False,
+    ) -> None:
+        """Charge what a slot used in a print to the reels it held (adapters/shares.py).
+
+        `amount` is in grams, or with `full` in full spools: a reel's own.
+        """
+        for share in shares:
+            used = amount * share.part
+            if share.reel is None and share.left is None:
+                (self.charge_slot_fraction if full else self.charge_slot)(slot_id, used, source)
+                continue
+            reel = self.registry.spools.get(share.reel or share.left)
+            if full:
+                # A deleted reel's weight is gone; the one in the slot is the best guess.
+                sized = reel or self.registry.spool_in_slot(slot_id)
+                used *= sized.full_g if sized is not None else 0.0
+            if used <= 0:
+                continue
+            if share.left is not None:
+                self._usage_unassigned(slot_id, used, source, share.left)
+            elif reel is not None:
+                self.registry.consume(reel.id, round(used, 3), source, slot_id, share.at)
+
+    def _reel_used(self, slot_id: str) -> SpoolEntry | None:
         """Return the reel to convert a slot's usage to grams with."""
-        gone = self.swaps.left_reel(slot_id, left)
+        gone = self.swaps.left_reel(slot_id)
         spool = self.registry.spools.get(gone) if gone is not None else None
         return spool or self.registry.spool_in_slot(slot_id)
 
@@ -325,17 +354,15 @@ class RespoolManager:
             return
         self.charge_slot(slot_id, mm_to_grams(length_mm, spool), source)
 
-    def charge_slot_fraction(
-        self, slot_id: str, fraction: float, source: str, left: str | None = None
-    ) -> None:
+    def charge_slot_fraction(self, slot_id: str, fraction: float, source: str) -> None:
         """Charge a fraction of the spool's full weight."""
-        spool = self._reel_used(slot_id, left)
+        spool = self._reel_used(slot_id)
         if spool is None or fraction <= 0:
             LOGGER.debug(
                 "%s dropped %.0f%%, no spool bound; charged nothing", slot_id, fraction * 100
             )
             return
-        self.charge_slot(slot_id, fraction * spool.full_g, source, left)
+        self.charge_slot(slot_id, fraction * spool.full_g, source)
 
     def _usage_unassigned(self, slot_id: str, grams: float, source: str, left: str) -> None:
         """Report usage that straddles a swap: an event, a log line and a repair notice."""

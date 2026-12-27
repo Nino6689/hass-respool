@@ -141,12 +141,13 @@ class Adapter:
         """
         return True
 
-    def reel_leaves_late(self, slot_id: str, spool_id: str) -> bool:
-        """React to a reel leaving a slot whose figures are behind.
+    def reel_leaves(self, slot_id: str, spool_id: str, late: bool) -> bool:
+        """React to a reel leaving a slot, perhaps in the middle of a print.
 
         Called while the reel is still bound, so usage already read can be
-        charged to it. Return True to have what the slot reports next kept
-        from the next reel, False when the adapter noted the swap itself.
+        charged to it. `late` says the slot's figures are behind; then return
+        True to have what it reports next kept from the next reel, or False
+        when the adapter noted the swap itself.
         """
         return True
 
