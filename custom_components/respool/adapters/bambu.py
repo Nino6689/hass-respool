@@ -58,6 +58,7 @@ PRINTER_KEYS = {
 RUNNING = {"running", "pause", "prepare", "slicing", "init"}
 FINISHED = "finish"
 STOPPED = {"failed", "idle"}
+OFFLINE = "offline"
 WRITE_NOTE = "Needs LAN Mode with Developer Mode on this printer."
 
 # Bambu's generic filament profiles (pybambu/filaments.json at the commit above).
@@ -262,6 +263,19 @@ class BambuAdapter(EntityAdapter):
 
     # ------------------------------------------------------------ consumption
 
+    def usage_live(self, slot_id: str) -> bool:
+        """Behind while the print status is unavailable or says the printer is offline."""
+        status = self._printer_roles(slot_id.split(":")[1]).get("status")
+        return status is None or state_value(self.get_state(status)) not in (None, OFFLINE)
+
+    def reel_leaves_late(self, slot_id: str, spool_id: str) -> bool:
+        """Note the swap in the print: all its grams arrive at once, at the end."""
+        job = self._job(slot_id.split(":")[1])
+        if job is not None:
+            job.setdefault("swapped", {}).setdefault(slot_id, spool_id)
+            self.save_state()
+        return False
+
     def _job(self, printer_id: str) -> dict[str, Any] | None:
         return self.state.setdefault("jobs", {}).get(printer_id)
 
@@ -330,6 +344,7 @@ class BambuAdapter(EntityAdapter):
     def _finish_job(self, printer_id: str, job: dict[str, Any], completed: bool) -> None:
         self._set_job(printer_id, None)
         weights = job.get("weights") or {}
+        swapped = job.get("swapped") or {}
         if weights:
             factor = 1.0 if completed else max(0.0, min(100.0, job.get("progress", 0.0))) / 100.0
             for name, grams in weights.items():
@@ -338,12 +353,12 @@ class BambuAdapter(EntityAdapter):
                     continue
                 kind, unit_index, tray_index = position
                 slot_id = self._slot_id(("tray", printer_id, kind, unit_index, tray_index))
-                self.manager.charge_slot(slot_id, grams * factor, self.key)
+                self.manager.charge_slot(slot_id, grams * factor, self.key, swapped.get(slot_id))
             return
         # The job carried no per-tray weights (e.g. a print from the SD card):
         # fall back to the trays' remain drops seen during the job.
         for slot_id, fraction in (job.get("remain_drops") or {}).items():
-            self.manager.charge_slot_fraction(slot_id, fraction, self.key)
+            self.manager.charge_slot_fraction(slot_id, fraction, self.key, swapped.get(slot_id))
 
     def _tray_changed(
         self, tracked: Tracked, old_state: State | None, new_state: State | None

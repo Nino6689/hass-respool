@@ -73,6 +73,7 @@ def empty_data() -> dict[str, Any]:
         "manual_slots": {},
         "adapters": {},
         "spoolman": {},
+        "swaps": {},
     }
 
 
@@ -93,6 +94,11 @@ class SpoolRegistry:
         # Free-form persisted state per adapter (counters, job snapshots).
         self.adapter_state: dict[str, dict[str, Any]] = {}
         self.spoolman_state: dict[str, Any] = {}
+        # Slots a reel left while the printer still had usage to report -> that
+        # reel (swaps.py).
+        self.swaps: dict[str, str] = {}
+        # Called before a spool leaves a slot, while it is still bound there.
+        self.on_leave: Callable[[SpoolEntry, str], None] | None = None
         self._listeners: list[RegistryListener] = []
         self._todo_listeners: list[Callable[[], None]] = []
 
@@ -109,6 +115,7 @@ class SpoolRegistry:
         self.manual_slots = dict(data.get("manual_slots", {}))
         self.adapter_state = dict(data.get("adapters", {}))
         self.spoolman_state = dict(data.get("spoolman", {}))
+        self.swaps = dict(data.get("swaps", {}))
         # Bring crossing flags in line with the current threshold without
         # firing events for what happened while Home Assistant was down.
         for entry in self.spools.values():
@@ -123,6 +130,7 @@ class SpoolRegistry:
             "manual_slots": self.manual_slots,
             "adapters": self.adapter_state,
             "spoolman": self.spoolman_state,
+            "swaps": self.swaps,
         }
 
     @callback
@@ -361,9 +369,15 @@ class SpoolRegistry:
         self._after_change(entry, "updated")
         return entry
 
+    def _leave_slot(self, entry: SpoolEntry, new_slot_id: str | None = None) -> None:
+        """Announce that a spool is about to leave its slot, if it does."""
+        if self.on_leave is not None and entry.slot_id and entry.slot_id != new_slot_id:
+            self.on_leave(entry, entry.slot_id)
+
     def set_slot(self, spool_id: str, slot: dict[str, Any] | None) -> SpoolEntry:
         """Bind or unbind a spool. Pass the full slot object or None."""
         entry = self.get(spool_id)
+        self._leave_slot(entry, slot["slot_id"] if slot else None)
         entry.record["slot"] = slot
         entry.record["updated_at"] = utcnow_iso()
         self._after_change(entry, "updated")
@@ -372,6 +386,8 @@ class SpoolRegistry:
     def archive(self, spool_id: str, archived_at: Any) -> SpoolEntry:
         """Archive (used up) or restore (archived_at None) a spool."""
         entry = self.get(spool_id)
+        if archived_at:
+            self._leave_slot(entry)
         entry.record["archived_at"] = (
             parse_time(archived_at, "archived_at").isoformat() if archived_at else None
         )
@@ -392,6 +408,7 @@ class SpoolRegistry:
     def delete(self, spool_id: str) -> str:
         """Remove a spool record."""
         entry = self.get(spool_id)
+        self._leave_slot(entry)
         del self.spools[entry.id]
         self._remove_todo_for(entry.id)
         self.async_schedule_save()

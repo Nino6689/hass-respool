@@ -54,6 +54,11 @@ add fields; a later version that changes a meaning will raise the number.
   the slot (`respool_consumed` with `source: "contract"`). A drop is taken as
   a new reel and charges nothing. Increases while Home Assistant was down are
   charged at the next start.
+* **Swaps.** Make the used grams unavailable while the printer can't be
+  reached (the slot's state, or the named sensor's). ReSpool can then tell
+  that a reel was swapped in the gap. What the slot reports in the first two
+  minutes after it returns is charged to neither reel, and
+  `respool_unassigned` fires, unless the same reel is still in the slot.
 * An entity that a brand adapter already reads (Anycubic, Bambu Lab,
   Creality, Elegoo, PrusaLink, Moonraker) stays with that adapter, so no
   slot or gram is counted twice.

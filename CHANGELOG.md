@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.2.2 – 2026-12-27
+
+- Fixed: usage that arrived after a reel was swapped was charged to the new
+  reel. When a reel leaves a slot while the printer or its ACE is offline, or
+  in the two minutes after it returns, what the printer still reports for that
+  slot is charged to neither reel, because nothing says which one used it.
+  Klipper, OctoPrint and custom slots first charge the old reel what they had
+  already read; on Bambu Lab and Elegoo it is the whole print, as those report
+  it only at the end.
+- New event `respool_unassigned` and a notice under **Settings → Repairs**
+  with the grams that were not charged. The notice clears when the reel that
+  was taken out is weighed or charged by hand.
+- Fixed (Anycubic): putting in a reel the Anycubic integration already knew
+  charged the difference between the two reels' totals as if it had been
+  printed. The counter belongs to the reel, so ReSpool now starts from the new
+  reel's figure.
+
 ## 0.2.1 – 2026-12-18
 
 - Spools without a nickname are named by their colour: "Black PLA+" instead

@@ -28,6 +28,8 @@ from .const import (
     CONTRACT_VERSION,
     DEFAULT_LOW_THRESHOLD,
     DOMAIN,
+    EVENT_UNASSIGNED,
+    ISSUE_USAGE_UNASSIGNED,
     ISSUE_WRITE_REFUSED,
     LOGGER,
     spoolman_reads_usage,
@@ -35,6 +37,7 @@ from .const import (
 from .models import RecordError, Slot, SpoolEntry, normalise_id, parse_time
 from .registry import SpoolRegistry
 from .spoolman import SpoolmanMirror, url_host, url_without_credentials
+from .swaps import SwapWatch
 from .websocket import subscribers
 
 WRITE_TIMEOUT = 30
@@ -73,6 +76,9 @@ class RespoolManager:
             if options.get(f"{CONF_ADAPTER_PREFIX}{cls.key}", True)
         ]
         self.adapters: dict[str, Adapter] = {}
+        self.swaps = SwapWatch(self)
+        # Grams reported but charged to no reel, by the reel that left (repair notice).
+        self._unassigned: dict[str, float] = {}
         self.spoolman: SpoolmanMirror | None = None
         self.version = "0.0.0"
         self._last_slots: str | None = None
@@ -94,6 +100,7 @@ class RespoolManager:
         self.version = str(integration.version or "0.0.0")
         await self.registry.async_load()
         self._unsubs.append(self.registry.async_add_listener(self._spool_changed))
+        self.registry.on_leave = self.swaps.reel_leaves
         for cls in ADAPTER_CLASSES:
             if cls.key in self.enabled_adapters:
                 adapter = cls(self.hass, self)
@@ -118,6 +125,7 @@ class RespoolManager:
             self.spoolman.async_stop()
         for task in list(self._bound_tasks):
             task.cancel()
+        self.swaps.prune()
         await self.registry.async_save_now()
 
     @staticmethod
@@ -179,6 +187,7 @@ class RespoolManager:
     def _refresh(self) -> None:
         self._refresh_pending = False
         slots = self.slots_map()
+        self.swaps.follow(slots)
         for slot, spool in self._reconcile(slots):
             self._schedule_bound(slot, spool, "printer")
         self._publish_slots()
@@ -206,12 +215,7 @@ class RespoolManager:
                 continue
             if slot.loaded is not True:
                 continue
-            match = None
-            for key, value in slot.printer_key.items():
-                candidate = registry.find_by_printer_key(key, value)
-                if candidate is not None and not candidate.archived:
-                    match = candidate
-                    break
+            match = self._reported_reel(slot)
             if match is not None:
                 if occupant is not None and occupant.id != match.id:
                     registry.set_slot(occupant.id, None)
@@ -222,14 +226,38 @@ class RespoolManager:
             if occupant is None:
                 continue
             source = (occupant.record.get("slot") or {}).get("source")
-            changed_reel = any(
-                registry.key_conflicts(occupant, key, value)
-                for key, value in slot.printer_key.items()
-            )
-            if changed_reel or (source == "printer" and not slot.printer_key):
+            if self._holds_other_reel(slot, occupant) or (
+                source == "printer" and not slot.printer_key
+            ):
                 LOGGER.debug("%s holds a different reel; unbinding %s", slot.slot_id, occupant.id)
                 registry.set_slot(occupant.id, None)
         return bound
+
+    def _reported_reel(self, slot: Slot) -> SpoolEntry | None:
+        """Return the spool a slot says it holds, if ReSpool knows it."""
+        for key, value in slot.printer_key.items():
+            candidate = self.registry.find_by_printer_key(key, value)
+            if candidate is not None and not candidate.archived:
+                return candidate
+        return None
+
+    def _holds_other_reel(self, slot: Slot, occupant: SpoolEntry) -> bool:
+        """Return True when a slot reports a different reel from the one bound to it."""
+        match = self._reported_reel(slot)
+        if match is not None:
+            return match.id != occupant.id
+        return any(
+            self.registry.key_conflicts(occupant, key, value)
+            for key, value in slot.printer_key.items()
+        )
+
+    def reports_other_reel(self, slot_id: str) -> bool:
+        """Return True when a slot already reports another reel, before the binding follows."""
+        occupant = self.registry.spool_in_slot(slot_id)
+        slot = self.slots_map().get(slot_id) if occupant is not None else None
+        if occupant is None or slot is None or slot.is_active or slot.loaded is not True:
+            return False
+        return self._holds_other_reel(slot, occupant)
 
     def _slot_binding(self, slot: Slot, source: str, bound_at: str | None = None) -> dict[str, Any]:
         return {
@@ -261,9 +289,17 @@ class RespoolManager:
 
     # ---------------------------------------------------------------- charging
 
-    def charge_slot(self, slot_id: str, grams: float, source: str) -> None:
-        """Charge grams to the spool in a slot; nothing if none is bound."""
+    def charge_slot(self, slot_id: str, grams: float, source: str, left: str | None = None) -> None:
+        """Charge grams to the spool in a slot; nothing if none is bound.
+
+        `left` is the reel the adapter saw leave, with the printer offline,
+        during the print it charges. Usage that straddles a swap is reported,
+        not charged (swaps.py).
+        """
         if grams <= 0:
+            return
+        if (gone := self.swaps.left_reel(slot_id, left)) is not None:
+            self._usage_unassigned(slot_id, grams, source, gone)
             return
         spool = self.registry.spool_in_slot(slot_id)
         if spool is None or spool.archived:
@@ -273,9 +309,15 @@ class RespoolManager:
             return
         self.registry.consume(spool.id, round(grams, 3), source, slot_id)
 
+    def _reel_used(self, slot_id: str, left: str | None = None) -> SpoolEntry | None:
+        """Return the reel to convert a slot's usage to grams with."""
+        gone = self.swaps.left_reel(slot_id, left)
+        spool = self.registry.spools.get(gone) if gone is not None else None
+        return spool or self.registry.spool_in_slot(slot_id)
+
     def charge_slot_length(self, slot_id: str, length_mm: float, source: str) -> None:
-        """Charge a filament length, converted with the bound spool's diameter and density."""
-        spool = self.registry.spool_in_slot(slot_id)
+        """Charge a filament length, converted with the spool's diameter and density."""
+        spool = self._reel_used(slot_id)
         if spool is None or length_mm <= 0:
             LOGGER.debug(
                 "%.1f mm used in %s, but no spool is bound; charged nothing", length_mm, slot_id
@@ -283,15 +325,62 @@ class RespoolManager:
             return
         self.charge_slot(slot_id, mm_to_grams(length_mm, spool), source)
 
-    def charge_slot_fraction(self, slot_id: str, fraction: float, source: str) -> None:
-        """Charge a fraction of the bound spool's full weight."""
-        spool = self.registry.spool_in_slot(slot_id)
+    def charge_slot_fraction(
+        self, slot_id: str, fraction: float, source: str, left: str | None = None
+    ) -> None:
+        """Charge a fraction of the spool's full weight."""
+        spool = self._reel_used(slot_id, left)
         if spool is None or fraction <= 0:
             LOGGER.debug(
                 "%s dropped %.0f%%, no spool bound; charged nothing", slot_id, fraction * 100
             )
             return
-        self.charge_slot(slot_id, fraction * spool.full_g, source)
+        self.charge_slot(slot_id, fraction * spool.full_g, source, left)
+
+    def _usage_unassigned(self, slot_id: str, grams: float, source: str, left: str) -> None:
+        """Report usage that straddles a swap: an event, a log line and a repair notice."""
+        if round(grams, 1) <= 0:
+            return
+        self.hass.bus.async_fire(
+            EVENT_UNASSIGNED,
+            {"slot_id": slot_id, "grams": round(grams, 2), "source": source, "left_id": left},
+        )
+        spool = self.registry.spools.get(left)
+        name = spool.display_name if spool is not None else left
+        slot = self.slots_map().get(slot_id)
+        place = slot_id
+        if slot is not None:
+            printer = slot.printer or ""
+            place = slot.label if slot.label.startswith(printer) else f"{printer} · {slot.label}"
+        LOGGER.warning(
+            "%.1f g reported for %s after %s was swapped out; charged to no spool",
+            grams,
+            place,
+            name,
+        )
+        if spool is None:
+            return
+        self._unassigned[left] = self._unassigned.get(left, 0.0) + grams
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            ISSUE_USAGE_UNASSIGNED.format(left),
+            is_fixable=False,
+            is_persistent=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="usage_unassigned",
+            translation_placeholders={
+                "grams": f"{self._unassigned[left]:.1f}",
+                "spool": name,
+                "slot": place,
+            },
+        )
+
+    @callback
+    def _usage_settled(self, spool_id: str) -> None:
+        """Clear a spool's notice: it was weighed, charged by hand or deleted."""
+        self._unassigned.pop(spool_id, None)
+        ir.async_delete_issue(self.hass, DOMAIN, ISSUE_USAGE_UNASSIGNED.format(spool_id))
 
     # --------------------------------------------------------------------- ops
 
@@ -339,6 +428,8 @@ class RespoolManager:
             )
             if not applied:
                 result["note"] = "An equal or newer measurement is already recorded; kept it."
+            else:
+                self._usage_settled(entry.id)
             spool_id = entry.id
         elif op_type == "assign":
             entry, extra = await self.async_assign(
@@ -358,6 +449,7 @@ class RespoolManager:
             if not isinstance(source, str):
                 raise RecordError("source must be a string")
             entry = registry.consume(entry.id, op.get("grams"), source, entry.slot_id)
+            self._usage_settled(entry.id)
             spool_id = entry.id
         elif op_type == "archive":
             archived_at = op["archived_at"] if "archived_at" in op else self.now_iso()
@@ -366,6 +458,7 @@ class RespoolManager:
             spool_id = entry.id
         elif op_type == "delete":
             deleted = registry.delete(op.get("id"))
+            self._usage_settled(deleted)
             self._publish_slots()
             result["id"] = deleted
             return result
@@ -533,6 +626,7 @@ class RespoolManager:
             "adapters": {key: a.diagnostics() for key, a in self.adapters.items()},
             "spoolman": self.spoolman.diagnostics() if self.spoolman else None,
             "op_log_size": self.registry.op_count,
+            "swaps": dict(self.registry.swaps),
             "subscribers": len(subscribers(self.hass)),
         }
 

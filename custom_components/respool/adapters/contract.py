@@ -244,6 +244,14 @@ class ContractAdapter(EntityAdapter):
 
     # ------------------------------------------------------------ consumption
 
+    def usage_live(self, slot_id: str) -> bool:
+        """Behind while a slot that has reported grams used reports none."""
+        _, device_id, _, _, number = slot_id.split(":")
+        group = ("slot", device_id, int(number))
+        if "slot" not in self.roles(group):
+            return True
+        return self._reading(group) is not None or self._meter(group).data.get("last") is None
+
     def _meter(self, group: tuple[Any, ...]) -> UsageMeter:
         slot_id = self.slot_id_for(group)
         used = self.roles(group).get("used")
@@ -256,7 +264,7 @@ class ContractAdapter(EntityAdapter):
             def charge(grams: float) -> None:
                 self.manager.charge_slot(slot_id, grams, self.key)
 
-            meter = UsageMeter(self, key, per_print=False, charge=charge)
+            meter = UsageMeter(self, key, per_print=False, charge=charge, slot_id=slot_id)
             self.meters[key] = meter
         return meter
 

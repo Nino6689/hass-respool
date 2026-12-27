@@ -186,6 +186,9 @@ Fired on the HA bus for automations:
 * `respool_running_low` – `{id, name, remaining_g, remaining_pct}` once per crossing
 * `respool_empty` – `{id, name}` when remaining reaches 0
 * `respool_consumed` – `{id, grams, source, slot_id}`
+* `respool_unassigned` – `{slot_id, grams, source, left_id}`: usage charged to no
+  spool, because spool `left_id` left the slot while the printer was offline or only
+  just back, and the printer reported these grams afterwards
 
 ## 6. Without the integration
 

@@ -211,6 +211,10 @@
       "title": "Spoolman is unreachable",
       "description": "ReSpool could not sync with Spoolman at {url}: {error}\n\nSpool tracking in Home Assistant carries on. ReSpool retries every minute and catches up when Spoolman is back. If Spoolman has moved, change its address in ReSpool's options."
     },
+    "usage_unassigned": {
+      "title": "{grams} g was not charged to a spool",
+      "description": "{spool} left {slot} while the printer was offline or had only just come back. The printer then reported {grams} g for that slot. ReSpool can't tell which reel used it, so it charged neither.\n\nWeigh {spool}, or add the grams to a spool yourself with the action `respool.consume`. This notice clears when {spool} is weighed or charged by hand."
+    },
     "write_refused": {
       "title": "ReSpool could not write to {printer}",
       "description": "Setting a slot through the {adapter} integration failed: {error}\n\nThe spool is still assigned to the slot in ReSpool. Check that the printer is online and that its integration allows the action (Bambu Lab printers need LAN Mode with Developer Mode). This notice clears after the next successful write, or turn off printer writes in ReSpool's options."

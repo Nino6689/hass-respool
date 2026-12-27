@@ -133,6 +133,23 @@ class Adapter:
             context=context or {},
         )
 
+    def usage_live(self, slot_id: str) -> bool:
+        """Return False while the figures a slot is charged from may be behind.
+
+        That is while the printer can't be reached: usage from before then may
+        still be reported when it is back.
+        """
+        return True
+
+    def reel_leaves_late(self, slot_id: str, spool_id: str) -> bool:
+        """React to a reel leaving a slot whose figures are behind.
+
+        Called while the reel is still bound, so usage already read can be
+        charged to it. Return True to have what the slot reports next kept
+        from the next reel, False when the adapter noted the swap itself.
+        """
+        return True
+
     async def async_write_slot(self, slot: Slot, spool: SpoolEntry) -> str | None:
         """Write a spool's material and colour to a printer slot.
 
@@ -298,6 +315,13 @@ class EntityAdapter(Adapter):
     def roles(self, group: tuple[Any, ...]) -> dict[str, Tracked]:
         """Return the tracked entities of a group, by role."""
         return {t.role: t for t in self.tracked.values() if t.group == group}
+
+    def reporting(self, group: tuple[Any, ...], *names: str) -> bool:
+        """Return True when every one of these roles that is followed has a value."""
+        roles = self.roles(group)
+        return all(
+            state_value(self.get_state(roles[name])) is not None for name in names if name in roles
+        )
 
     def groups(self) -> list[tuple[Any, ...]]:
         """Return the groups in a stable order."""

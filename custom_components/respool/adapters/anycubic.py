@@ -8,10 +8,17 @@ services.yaml were consulted, no code was taken from that GPL project):
   attributes `slot`, `sku`, `color_hex`, `colors_hex`, `spool_loaded`,
   `status`, `consumables_percent`.
 * sensor `ace_slot_N_filament_used`: grams charged to the reel in the slot,
-  total increasing, drops back when the reel changes. Disabled by default.
+  total increasing. It belongs to the reel: another reel starts at 0, or at
+  its own total when the integration knows it. Disabled by default.
 * sensor `ace_slot_N_filament_remaining`: grams left by the integration's
   estimate. Disabled by default.
 * number `ace_slot_N_spool_weight`: the reel's start weight in grams.
+* binary_sensor `printer_online`, on the printer. A printer in the cloud keeps
+  its last figures while it is offline.
+* sensor `ace_spools` (second ACE: `secondary_ace_spools`): `active` while the
+  ACE reports its slots, empty ones included. An ACE can be away while its
+  printer is on (a firmware update, the minutes after a restart); its slots
+  have no value then, just like an empty slot of an ACE that is there.
 * unique_id `<machine mac>-<key>`; translation_key = key. ACE entities sit
   on an ACE device whose `via_device` is the printer.
 * actions `anycubic_cloud.multi_color_box_set_slot_<material>` with
@@ -40,6 +47,10 @@ from .common import hex6, material_base, rgb
 
 DOMAIN = "anycubic_cloud"
 SLOTS_PER_ACE = 4
+ONLINE_KEY = "printer_online"
+# The sensors that say whether an ACE reports its slots, by unit.
+UNIT_KEYS = {"ace_spools": 0, "secondary_ace_spools": 1}
+UNIT_REPORTING = "active"
 KEY_RE = re.compile(r"(?:^|-)ace_slot_(\d+)(?:_(filament_used|filament_remaining|spool_weight))?$")
 ROLE_BY_SUFFIX = {
     None: ("sensor", "slot"),
@@ -95,6 +106,16 @@ class AnycubicAdapter(EntityAdapter):
         self, entry: er.RegistryEntry, device: dr.DeviceEntry | None
     ) -> tuple[tuple[Any, ...], str] | None:
         """Recognise ACE slot entities by translation key, else by unique_id."""
+        name = entry.translation_key or str(entry.unique_id or "").rsplit("-", 1)[-1]
+        if entry.domain == "binary_sensor":
+            if name != ONLINE_KEY or entry.device_id is None:
+                return None
+            return ("printer", entry.device_id), "online"
+        printer_id = device.via_device_id if device and device.via_device_id else entry.device_id
+        if printer_id is None:
+            return None
+        if entry.domain == "sensor" and name in UNIT_KEYS:
+            return ("unit", printer_id, UNIT_KEYS[name]), "reporting"
         match = None
         if entry.translation_key:
             match = KEY_RE.search(entry.translation_key)
@@ -107,9 +128,6 @@ class AnycubicAdapter(EntityAdapter):
             return None
         number = int(match.group(1))
         if number < 1:
-            return None
-        printer_id = device.via_device_id if device and device.via_device_id else entry.device_id
-        if printer_id is None:
             return None
         return ("ace", printer_id, number), role
 
@@ -205,6 +223,33 @@ class AnycubicAdapter(EntityAdapter):
 
     # ------------------------------------------------------------ consumption
 
+    def usage_live(self, slot_id: str) -> bool:
+        """Behind while the printer or its ACE is away; without those sensors, with no figure."""
+        _, printer_id, _, unit_index, slot_index = slot_id.split(":")
+        online = self.roles(("printer", printer_id)).get("online")
+        if online is not None and state_value(self.get_state(online)) != "on":
+            return False
+        unit = self.roles(("unit", printer_id, int(unit_index))).get("reporting")
+        if unit is not None:
+            return state_value(self.get_state(unit)) == UNIT_REPORTING
+        if online is not None:
+            return True
+        number = int(unit_index) * SLOTS_PER_ACE + int(slot_index) + 1
+        roles = self.roles(("ace", printer_id, number))
+        figure = roles.get("used") or roles.get("remaining")
+        return figure is None or state_value(self.get_state(figure)) is not None
+
+    def _charge(self, tracked: Tracked, grams: float, *, refilled: bool = False) -> None:
+        """Charge a change of a reel's figure, unless it is another reel's figure.
+
+        `refilled` says the slot was empty before this reading.
+        """
+        slot_id = self.slot_id_for(tracked.group)
+        if refilled or self.manager.reports_other_reel(slot_id):
+            LOGGER.debug("%s now counts another reel; charged nothing", tracked.entity_id)
+            return
+        self.manager.charge_slot(slot_id, grams, self.key)
+
     def on_discovered(self) -> None:
         """Seed the used counters; charge what was used while ReSpool was not running."""
         for tracked in self.tracked.values():
@@ -215,9 +260,7 @@ class AnycubicAdapter(EntityAdapter):
                 continue
             previous = self.counter(COUNTER_USED, tracked.registry_id)
             if previous is not None and current > previous:
-                self.manager.charge_slot(
-                    self.slot_id_for(tracked.group), current - previous, self.key
-                )
+                self._charge(tracked, current - previous)
             self.set_counter(COUNTER_USED, tracked.registry_id, current)
 
     def on_state_change(
@@ -237,7 +280,11 @@ class AnycubicAdapter(EntityAdapter):
                 previous = to_float(state_value(old_state))
             self.set_counter(COUNTER_USED, tracked.registry_id, new)
             if previous is not None and new > previous:
-                self.manager.charge_slot(self.slot_id_for(tracked.group), new - previous, self.key)
+                # No figure while the printer and its ACE were there: the slot was empty.
+                refilled = state_value(old_state) is None and not self.manager.swaps.late(
+                    self.slot_id_for(tracked.group)
+                )
+                self._charge(tracked, new - previous, refilled=refilled)
             return
         if tracked.role == "remaining" and "used" not in roles:
             old = to_float(state_value(old_state))
@@ -249,7 +296,7 @@ class AnycubicAdapter(EntityAdapter):
                     "Anycubic %s: remaining fell after a weight change; re-based", tracked.entity_id
                 )
                 return
-            self.manager.charge_slot(self.slot_id_for(tracked.group), old - new, self.key)
+            self._charge(tracked, old - new)
 
     # ---------------------------------------------------------------- writes
 

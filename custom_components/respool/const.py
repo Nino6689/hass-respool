@@ -114,6 +114,7 @@ SUPPORT_MANUAL: Final = "manual"
 EVENT_RUNNING_LOW: Final = "respool_running_low"
 EVENT_EMPTY: Final = "respool_empty"
 EVENT_CONSUMED: Final = "respool_consumed"
+EVENT_UNASSIGNED: Final = "respool_unassigned"
 
 # Internal dispatcher signals, suffixed with the config entry id.
 SIGNAL_SPOOL_ADDED: Final = f"{DOMAIN}_spool_added_{{}}"
@@ -124,6 +125,7 @@ SIGNAL_TODO_UPDATED: Final = f"{DOMAIN}_todo_updated_{{}}"
 # Repair issue ids.
 ISSUE_SPOOLMAN_UNREACHABLE: Final = "spoolman_unreachable"
 ISSUE_WRITE_REFUSED: Final = "write_refused_{}"
+ISSUE_USAGE_UNASSIGNED: Final = "usage_unassigned_{}"
 
 TAG_FORMATS: Final = frozenset(
     {

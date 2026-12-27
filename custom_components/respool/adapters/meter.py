@@ -50,12 +50,14 @@ class UsageMeter:
         *,
         per_print: bool,
         charge: Callable[[float], None],
+        slot_id: str | None = None,
     ) -> None:
         """Initialise; `charge` receives an amount in the figure's canonical unit."""
         self.adapter = adapter
         self.key = key
         self.per_print = per_print
         self._charge = charge
+        self._slot_id = slot_id
         self._timer: CALLBACK_TYPE | None = None
 
     @property
@@ -89,11 +91,27 @@ class UsageMeter:
             LOGGER.debug("%s went back from %s to %s; re-based", self.key, last, value)
             delta = 0.0
         job = data.get("job")
-        if delta > 0 and job is not None:
+        # What straddles a swap must not end up in the next reel's share of the print.
+        straddles = (
+            delta > 0
+            and self._slot_id is not None
+            and self.adapter.manager.swaps.left_reel(self._slot_id) is not None
+        )
+        if delta > 0 and job is not None and not straddles:
             job["acc"] = job.get("acc", 0.0) + delta
         self.adapter.save_state()
-        if delta > 0 and job is None:
+        if delta > 0 and (job is None or straddles):
             self._charge(delta)
+
+    @callback
+    def release(self) -> None:
+        """Charge what the open print has used so far: its reel is about to leave."""
+        job = self.job
+        if job is None or job.get("acc", 0.0) <= 0:
+            return
+        used, job["acc"] = job["acc"], 0.0
+        self.adapter.save_state()
+        self._charge(used)
 
     @callback
     def printing(self, active: bool | None) -> None:

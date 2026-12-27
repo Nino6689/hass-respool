@@ -146,6 +146,16 @@ class MoonrakerAdapter(EntityAdapter):
 
     # ------------------------------------------------------------ consumption
 
+    def usage_live(self, slot_id: str) -> bool:
+        """Behind while the filament used or the print state is unavailable."""
+        return self.reporting(("printer", slot_id.split(":")[1]), "used", "state")
+
+    def reel_leaves_late(self, slot_id: str, spool_id: str) -> bool:
+        """Charge the reel what the open print was seen to use."""
+        if (meter := self.meters.get(slot_id.split(":")[1])) is not None:
+            meter.release()
+        return True
+
     def _meter(self, device_id: str) -> UsageMeter:
         meter = self.meters.get(device_id)
         if meter is None:
@@ -153,7 +163,13 @@ class MoonrakerAdapter(EntityAdapter):
             def charge(length_mm: float) -> None:
                 self._charge(device_id, length_mm)
 
-            meter = UsageMeter(self, device_id, per_print=True, charge=charge)
+            meter = UsageMeter(
+                self,
+                device_id,
+                per_print=True,
+                charge=charge,
+                slot_id=active_slot_id(self.key, device_id),
+            )
             self.meters[device_id] = meter
         return meter
 

@@ -305,6 +305,16 @@ class CustomSlotAdapter(EntityAdapter):
 
     # ------------------------------------------------------------ consumption
 
+    def usage_live(self, slot_id: str) -> bool:
+        """Behind while the used or the printing entity has no value."""
+        return self.reporting((self.key, slot_id.split(":")[1]), "used", "printing")
+
+    def reel_leaves_late(self, slot_id: str, spool_id: str) -> bool:
+        """Charge the reel what the open print was seen to use."""
+        if (meter := self.meters.get(slot_id.split(":")[1])) is not None:
+            meter.release()
+        return True
+
     def _meter(self, subentry_id: str, data: Mapping[str, Any]) -> UsageMeter:
         meter = self.meters.get(subentry_id)
         if meter is None:
@@ -326,6 +336,7 @@ class CustomSlotAdapter(EntityAdapter):
                 subentry_id,
                 per_print=data.get(CONF_USED_MODE) == MODE_PER_PRINT,
                 charge=charge,
+                slot_id=custom_slot_id(subentry_id, slot_kind(data)),
             )
             self.meters[subentry_id] = meter
         return meter

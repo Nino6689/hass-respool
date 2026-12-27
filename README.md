@@ -28,6 +28,8 @@ you load a reel from the app.
   - `respool_running_low`: `id`, `name`, `remaining_g`, `remaining_pct`
   - `respool_empty`: `id`, `name`
   - `respool_consumed`: `id`, `grams`, `source`, `slot_id`
+  - `respool_unassigned`: `slot_id`, `grams`, `source`, `left_id` (usage
+    charged to no spool, see [Printer support](#printer-support))
 - **Actions**:
   - `respool.upsert_spool`, `respool.record_weight`
   - `respool.assign_to_slot`, `respool.unassign`
@@ -55,6 +57,12 @@ registries. It keys everything by registry IDs, so renaming entities doesn't
 break it. Printers with more than one unit (two ACEs, several AMS units) are
 supported. When ReSpool can't tell which reel was used, it charges nothing
 rather than guess.
+
+That includes a reel swapped while the printer is offline: what the printer
+still reports for the slot in the first two minutes after it returns may be
+the old reel's or the new one's, so neither is charged. A notice under
+**Settings → Repairs** gives the grams. Weigh the reel, or add them with
+`respool.consume`.
 
 Support levels (the app shows each adapter's level, from `support` in
 `respool/info`):
