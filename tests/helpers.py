@@ -23,11 +23,17 @@ def load_fixture(name: str) -> Any:
 
 
 async def setup_respool(
-    hass: HomeAssistant, options: dict[str, Any] | None = None
+    hass: HomeAssistant,
+    options: dict[str, Any] | None = None,
+    subentries: list[dict[str, Any]] | None = None,
 ) -> MockConfigEntry:
-    """Set up ReSpool with default options (plus overrides)."""
+    """Set up ReSpool with default options (plus overrides) and subentries."""
     entry = MockConfigEntry(
-        domain=DOMAIN, title="ReSpool", data={}, options=default_options() | (options or {})
+        domain=DOMAIN,
+        title="ReSpool",
+        data={},
+        options=default_options() | (options or {}),
+        subentries_data=subentries or [],
     )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)

@@ -54,7 +54,7 @@
           "adapter_elegoo": "Read Canvas trays and per-print grams from the Elegoo integration. Not tested on a printer.",
           "adapter_prusalink": "Show the loaded material of PrusaLink printers. PrusaLink reports no filament use.",
           "adapter_moonraker": "One active spool per Klipper printer from the Moonraker integration. Each print's filament use is charged to the spool you assign. Not tested on a printer.",
-          "adapter_octoprint": "One active spool per OctoPrint printer. Each print is charged from OctoPrint's filament estimate for the file and the share printed, read with the OctoPrint integration's connection. Not tested on a printer.",
+          "adapter_octoprint": "One active spool per OctoPrint printer. Each print is charged from OctoPrint's filament estimate for the file and the share printed. Needs a connection of its own: Add OctoPrint connection on ReSpool's integration page. Not tested on a printer.",
           "adapter_contract": "Slots from any printer integration that follows the ReSpool slot contract (an entity attribute respool_slot_contract), with no brand adapter needed.",
           "adapter_custom": "Slots you describe with entities of any printer: Add custom slot on ReSpool's integration page.",
           "adapter_manual": "Named slots you create for printers Home Assistant can't see."
@@ -138,6 +138,58 @@
         "entity_claimed": "The {adapter} adapter already reads this entity. Turn that adapter off in ReSpool's options to use it here.",
         "used_in_another_slot": "Another custom slot already reads this entity, so its usage would be counted twice."
       }
+    },
+    "octoprint": {
+      "entry_type": "OctoPrint connection",
+      "initiate_flow": {
+        "user": "Add OctoPrint connection",
+        "reconfigure": "Edit OctoPrint connection"
+      },
+      "step": {
+        "user": {
+          "title": "Connect ReSpool to OctoPrint",
+          "description": "Home Assistant's OctoPrint integration doesn't say how much filament a print uses, so ReSpool asks OctoPrint itself. It doesn't use that integration's API key: give it one of its own.",
+          "data": {
+            "device_id": "Printer",
+            "url": "OctoPrint address",
+            "api_key": "API key",
+            "verify_ssl": "Check the SSL certificate"
+          },
+          "data_description": {
+            "device_id": "The printer in Home Assistant's OctoPrint integration.",
+            "url": "The address you open OctoPrint at, for example http://192.168.1.30.",
+            "api_key": "Make one for ReSpool in OctoPrint, under your user's settings → Application Keys. ReSpool only reads the current job with it.",
+            "verify_ssl": "Turn off only for an https address with a self-signed certificate."
+          }
+        },
+        "reconfigure": {
+          "title": "Edit the OctoPrint connection",
+          "description": "Change how ReSpool reaches this printer's OctoPrint.",
+          "data": {
+            "device_id": "Printer",
+            "url": "OctoPrint address",
+            "api_key": "API key",
+            "verify_ssl": "Check the SSL certificate"
+          },
+          "data_description": {
+            "device_id": "The printer in Home Assistant's OctoPrint integration.",
+            "url": "The address you open OctoPrint at, for example http://192.168.1.30.",
+            "api_key": "Leave empty to keep the current key.",
+            "verify_ssl": "Turn off only for an https address with a self-signed certificate."
+          }
+        }
+      },
+      "error": {
+        "already_connected": "This printer already has a connection. Edit that one instead.",
+        "cannot_connect": "Could not reach that address.",
+        "invalid_auth": "OctoPrint refused this API key.",
+        "invalid_url": "Enter a full address starting with http:// or https://.",
+        "not_octoprint": "That address answers, but not like OctoPrint. Check that it is the address you open OctoPrint at."
+      },
+      "abort": {
+        "no_octoprint": "Set up Home Assistant's OctoPrint integration first. ReSpool follows the printer through it.",
+        "reconfigure_successful": "The connection was changed."
+      }
     }
   },
   "selector": {
@@ -218,6 +270,14 @@
     "write_refused": {
       "title": "ReSpool could not write to {printer}",
       "description": "Setting a slot through the {adapter} integration failed: {error}\n\nThe spool is still assigned to the slot in ReSpool. Check that the printer is online and that its integration allows the action (Bambu Lab printers need LAN Mode with Developer Mode). This notice clears after the next successful write, or turn off printer writes in ReSpool's options."
+    },
+    "octoprint_not_connected": {
+      "title": "ReSpool can't read filament use from {printer}",
+      "description": "A spool is assigned to {printer}, but ReSpool has no connection to its OctoPrint, so prints are not charged to the spool.\n\nGo to Settings → Devices & services → ReSpool → Add OctoPrint connection, and give it OctoPrint's address and an API key. ReSpool up to 0.2.3 used the OctoPrint integration's key; it no longer does."
+    },
+    "octoprint_refused": {
+      "title": "OctoPrint refused ReSpool's API key for {printer}",
+      "description": "Prints on {printer} are not charged to the assigned spool until ReSpool can read them.\n\nMake a new API key in OctoPrint and enter it under Settings → Devices & services → ReSpool → Edit OctoPrint connection. This notice clears after the next successful read."
     }
   },
   "services": {

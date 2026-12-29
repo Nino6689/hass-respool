@@ -77,6 +77,10 @@ CUSTOM_ENTITY_KEYS: Final = (
     CONF_PRINTING_ENTITY,
 )
 
+# OctoPrint connections: config subentries with the address and API key the
+# user gives ReSpool for one OctoPrint printer.
+SUBENTRY_OCTOPRINT: Final = "octoprint"
+
 # Adapter keys (also used in slot ids).
 ADAPTER_ANYCUBIC: Final = "anycubic"
 ADAPTER_BAMBU: Final = "bambu"
@@ -126,6 +130,7 @@ SIGNAL_TODO_UPDATED: Final = f"{DOMAIN}_todo_updated_{{}}"
 ISSUE_SPOOLMAN_UNREACHABLE: Final = "spoolman_unreachable"
 ISSUE_WRITE_REFUSED: Final = "write_refused_{}"
 ISSUE_USAGE_UNASSIGNED: Final = "usage_unassigned_{}"
+ISSUE_OCTOPRINT: Final = "octoprint_{}"
 
 TAG_FORMATS: Final = frozenset(
     {

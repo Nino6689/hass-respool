@@ -1,16 +1,20 @@
 {
  "description": "An Original Prusa MK3S through Home Assistant's OctoPrint integration. The user assigns a PLA spool to the printer's active spool; OctoPrint's analysis gives the file 3850.4 mm of filament, and the print is charged that once it finishes and settles. A refresh right after a read does not read again.",
  "source": "tests/fixtures/octoprint_mk3.json (shapes from homeassistant 2026.12.2, components/octoprint); /api/job answers in the shape of the adapter's `jobs` diagnostics. Address and key are made up.",
- "entry_data": {
-  "octoprint": {
-   "host": "octopi.example",
-   "port": 80,
-   "path": "/",
-   "ssl": false,
-   "verify_ssl": true,
-   "api_key": "made-up-key"
+ "subentries": [
+  {
+   "subentry_id": "octoprint",
+   "subentry_type": "octoprint",
+   "title": "Prusa MK3S",
+   "unique_id": null,
+   "data": {
+    "device_id": "{device:printer}",
+    "url": "http://octopi.example",
+    "api_key": "made-up-key",
+    "verify_ssl": true
+   }
   }
- },
+ ],
  "devices": [
   {
    "id": "printer",
