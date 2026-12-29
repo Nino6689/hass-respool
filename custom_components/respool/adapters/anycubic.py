@@ -426,23 +426,27 @@ class AnycubicAdapter(EntityAdapter):
         return f"Set {action.upper().replace('_', ' ')} and {color} on the slot."
 
     async def async_spool_bound(self, slot: Slot, spool: SpoolEntry, source: str) -> None:
-        """Copy the spool's full weight to the slot's spool weight number."""
+        """Copy the spool's full weight to the slot's spool weight number.
+
+        Only a weight the spool record has: the number may hold the user's own.
+        """
         entity_id = slot.context.get("weight_entity")
-        if not entity_id or not self.allow_writes:
+        full_g = spool.known_full_g
+        if not entity_id or not self.allow_writes or full_g is None:
             return
         current = to_float(state_value(self.hass.states.get(entity_id)))
-        if current is None or abs(current - spool.full_g) < 0.5:
+        if current is None or abs(current - full_g) < 0.5:
             return
         self._rebase_until[slot.context["group"]] = time.monotonic() + REBASE_SECONDS
         try:
             await self.hass.services.async_call(
                 "number",
                 "set_value",
-                {"entity_id": entity_id, "value": spool.full_g},
+                {"entity_id": entity_id, "value": full_g},
                 blocking=True,
             )
         except (HomeAssistantError, vol.Invalid) as err:
-            LOGGER.warning("Could not set %s to %s g: %s", entity_id, spool.full_g, err)
+            LOGGER.warning("Could not set %s to %s g: %s", entity_id, full_g, err)
             self.write_refused(slot.printer, f"Setting the spool weight failed: {err}")
             return
-        LOGGER.debug("Set %s to %s g for spool %s", entity_id, spool.full_g, spool.id)
+        LOGGER.debug("Set %s to %s g for spool %s", entity_id, full_g, spool.id)

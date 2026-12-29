@@ -168,10 +168,19 @@ class SpoolEntry:
         return bool(self.record.get("archived_at"))
 
     @property
-    def full_g(self) -> float:
-        """Return the spool's full net weight."""
+    def known_full_g(self) -> float | None:
+        """Return the full net weight the record gives, or None when it has none."""
         value = to_float(self.record.get("full_g"))
-        return value if value is not None and value > 0 else DEFAULT_FULL_G
+        return value if value is not None and value > 0 else None
+
+    @property
+    def full_g(self) -> float:
+        """Return the spool's full net weight, or a guess when the record has none.
+
+        The guess is for ReSpool's own sums. Anything written to a printer or
+        to Spoolman over a figure of the user's has to use `known_full_g`.
+        """
+        return self.known_full_g or DEFAULT_FULL_G
 
     @property
     def measured_g(self) -> float:

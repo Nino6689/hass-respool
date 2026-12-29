@@ -284,6 +284,44 @@ async def test_mirror_adopts_and_recreates(hass: HomeAssistant, spoolman: FakeSp
     assert len(spoolman.spools) == 1
 
 
+@pytest.mark.parametrize("reads_usage", [False, True])
+async def test_guessed_full_weight_leaves_spoolmans_alone(
+    hass: HomeAssistant, spoolman: FakeSpoolman, reads_usage: bool
+) -> None:
+    """Without a full weight in the record, the one set in Spoolman stands."""
+    spoolman.filaments[5] = {"id": 5, "name": "PLA", "density": 1.24, "diameter": 1.75}
+    spoolman.spools[6] = {
+        "id": 6,
+        "filament_id": 5,
+        "initial_weight": 750,
+        "used_weight": 0.0,
+        "price": 15.0,
+        "archived": False,
+        "extra": {"respool_id": json.dumps(SPOOL_ID)},
+    }
+    await setup_respool(hass, {"spoolman_url": URL, "spoolman_read_usage": reads_usage})
+    record = spool_record(price_per_kg=20)
+    del record["full_g"]
+    await apply(hass, {"type": "upsert", "spool": record})
+    await sync(hass)
+    remote = spoolman.spools[6]
+    assert alias(hass) == "6"
+    assert (remote["initial_weight"], remote["used_weight"], remote["price"]) == (750, 0, 15.0)
+
+    # Usage still reaches Spoolman, counted from its own full weight.
+    await apply(hass, {"type": "consume", "id": SPOOL_ID, "grams": 100})
+    await sync(hass)
+    assert (remote["initial_weight"], remote["used_weight"]) == (750, 100)
+
+    # A scale reading is a real figure, and so is a full weight once it is given.
+    await apply(hass, {"type": "measure", "id": SPOOL_ID, "measured_g": 500})
+    await sync(hass)
+    assert (remote["initial_weight"], remote["used_weight"]) == (750, 250)
+    await apply(hass, {"type": "upsert", "spool": {"id": SPOOL_ID, "full_g": 800}})
+    await sync(hass)
+    assert (remote["initial_weight"], remote["used_weight"], remote["price"]) == (800, 300, 16.0)
+
+
 async def test_mirror_archives_deleted_spools(hass: HomeAssistant, spoolman: FakeSpoolman) -> None:
     await setup_respool(hass, {"spoolman_url": URL})
     await apply(
