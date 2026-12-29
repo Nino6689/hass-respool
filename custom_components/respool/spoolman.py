@@ -360,6 +360,15 @@ class SpoolmanMirror:
         baselines[spool_id] = used
         pushed: dict[str, float] = self.state["pushed"]
         wanted = self._spool_payload(entry, create=False)
+        initial = to_float(remote_spool.get("initial_weight"))
+        if entry.known_full_g is None and initial:
+            # ReSpool only guesses this reel's full weight: Spoolman's stands,
+            # and so does the price worked out from it. What is left counts
+            # from Spoolman's weight, unless the reel has been weighed.
+            del wanted["initial_weight"]
+            wanted.pop("price", None)
+            left = entry.remaining_g if entry.measured else max(0.0, initial - entry.consumed_g)
+            wanted["remaining_weight"] = round(min(left, initial), 2)
         changes: dict[str, Any] = {}
         for key, value in wanted.items():
             if key == "remaining_weight":

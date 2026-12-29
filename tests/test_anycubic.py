@@ -110,6 +110,28 @@ async def test_sku_binds_spool_and_syncs_weight(hass: HomeAssistant) -> None:
     assert len(weight_calls) == 1
 
 
+async def test_no_weight_sync_without_a_full_weight(hass: HomeAssistant) -> None:
+    """A spool without a full weight counts as 1000 g; that guess is never written."""
+    printer = add_anycubic(hass)
+    number = printer.entities["ace_slot_1_spool_weight"]
+    set_state(hass, number, "750.0")
+    weight_calls = async_mock_service(hass, "number", "set_value")
+    await setup_respool(hass)
+    record = spool_record()
+    del record["full_g"]
+    # Recognised by the printer itself.
+    await apply(hass, {"type": "upsert", "spool": record})
+    assert spool(hass)["slot"]["source"] == "printer"
+    assert spool(hass)["full_g"] == 1000
+    # Assigned by the user.
+    await apply(
+        hass,
+        {"type": "unassign", "id": SPOOL_ID},
+        {"type": "assign", "id": SPOOL_ID, "slot_id": slot_id(printer, 0, 1)},
+    )
+    assert weight_calls == []
+
+
 async def test_weight_sync_failure_raises_repair(hass: HomeAssistant) -> None:
     add_anycubic(hass)
 
