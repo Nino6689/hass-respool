@@ -198,7 +198,9 @@ async def test_diagnostics_snapshot_has_the_fixture_shape(
         ],
     )
     hass.states.async_set("sensor.ender3_filament_used", "1", {"unit_of_measurement": "g"})
+    hass.states.async_set("input_number.ender3_left", "80")
     hass.states.async_set("sensor.unrelated", "1")
+    hass.states.async_set("input_number.unrelated", "1")
     # A printer integration's camera, and a sensor no adapter reads: neither
     # may reach a file people post on GitHub, nor may a picture or a serial.
     camera = er.async_get(hass).async_get_or_create(
@@ -227,6 +229,7 @@ async def test_diagnostics_snapshot_has_the_fixture_shape(
                 "data": {
                     "name": "Ender 3",
                     "used_entity": "sensor.ender3_filament_used",
+                    "remaining_entity": "input_number.ender3_left",
                     "remaining_unit": "percent",
                     "used_measure": "mass",
                     "used_mode": "cumulative",
@@ -263,7 +266,8 @@ async def test_diagnostics_snapshot_has_the_fixture_shape(
     }
     state_ids = {s["entity_id"] for s in snapshot["states"]}
     assert "sensor.ender3_filament_used" in state_ids  # followed by a custom slot
-    assert "sensor.unrelated" not in state_ids
+    assert "input_number.ender3_left" in state_ids
+    assert not {"sensor.unrelated", "input_number.unrelated"} & state_ids
     slot_state = next(s for s in snapshot["states"] if s["entity_id"] == entity["entity_id"])
     assert slot_state["attributes"]["sku"] == "AHPLGY-106-A30001"
     assert camera.entity_id not in state_ids

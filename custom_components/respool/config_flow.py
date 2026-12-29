@@ -35,6 +35,7 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 import voluptuous as vol
+from yarl import URL
 
 from .adapters.base import device_label
 from .adapters.octoprint import DOMAIN as OCTOPRINT_DOMAIN, OctoPrintError, async_read_job
@@ -361,14 +362,10 @@ class OctoPrintFlow(ConfigSubentryFlow):
         self, step_id: str, user_input: dict[str, Any] | None, subentry: ConfigSubentry | None
     ) -> SubentryFlowResult:
         errors: dict[str, str] = {}
-        stored = dict(subentry.data) if subentry else {}
-        # The stored key is never sent back to the form: left empty, it stays.
-        stored_key = stored.pop(CONF_API_KEY, "")
+        # The stored key is never sent back to the form.
+        stored = {k: v for k, v in subentry.data.items() if k != CONF_API_KEY} if subentry else {}
         if user_input is not None:
-            data = user_input | {
-                CONF_API_KEY: user_input.get(CONF_API_KEY, "").strip() or stored_key
-            }
-            await self._validate(data, subentry, errors)
+            data = await self._validate(user_input, subentry, errors)
             if not errors:
                 device = dr.async_get(self.hass).async_get(data[CONF_DEVICE_ID])
                 title = device_label(device) or "OctoPrint"
@@ -385,24 +382,42 @@ class OctoPrintFlow(ConfigSubentryFlow):
             errors=errors,
         )
 
+    def _connected(self, device_id: str, subentry: ConfigSubentry | None) -> bool:
+        """Return True when another connection is for this printer."""
+        return any(
+            other.subentry_type == SUBENTRY_OCTOPRINT
+            and (subentry is None or other_id != subentry.subentry_id)
+            and other.data[CONF_DEVICE_ID] == device_id
+            for other_id, other in self._get_entry().subentries.items()
+        )
+
     async def _validate(
-        self, data: dict[str, Any], subentry: ConfigSubentry | None, errors: dict[str, str]
-    ) -> None:
-        """Tidy the address and try the connection."""
-        for other_id, other in self._get_entry().subentries.items():
-            if (
-                other.subentry_type == SUBENTRY_OCTOPRINT
-                and (subentry is None or other_id != subentry.subentry_id)
-                and other.data[CONF_DEVICE_ID] == data[CONF_DEVICE_ID]
-            ):
-                errors[CONF_DEVICE_ID] = "already_connected"
+        self, user_input: dict[str, Any], subentry: ConfigSubentry | None, errors: dict[str, str]
+    ) -> dict[str, Any]:
+        """Return the tidied connection after trying it."""
+        data = user_input | {CONF_API_KEY: user_input.get(CONF_API_KEY, "").strip()}
         try:
             data[CONF_URL] = normalise_url(data[CONF_URL])
+            origin = URL(data[CONF_URL]).origin()
         except ValueError:
             errors[CONF_URL] = "invalid_url"
+            return data
+        if not data[CONF_API_KEY]:
+            # Left empty, the stored key stays, but it only ever goes to the
+            # server it was given for.
+            if subentry is None or URL(subentry.data[CONF_URL]).origin() != origin:
+                errors[CONF_API_KEY] = "key_needed"
+            else:
+                data[CONF_API_KEY] = subentry.data[CONF_API_KEY]
+        if self._connected(data[CONF_DEVICE_ID], subentry):
+            errors[CONF_DEVICE_ID] = "already_connected"
         if errors:
-            return
+            return data
         try:
             await async_read_job(self.hass, data)
         except OctoPrintError as err:
             errors[CONF_API_KEY if err.reason == "invalid_auth" else CONF_URL] = err.reason
+        # Another form may have been saved while OctoPrint was answering.
+        if self._connected(data[CONF_DEVICE_ID], subentry):
+            errors[CONF_DEVICE_ID] = "already_connected"
+        return data

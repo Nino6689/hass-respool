@@ -260,7 +260,8 @@ With a Spoolman URL set, ReSpool:
   ReSpool registers itself;
 - pushes weight, location, price and archive changes. When ReSpool's
   remaining weight changes, it replaces Spoolman's. A spool whose full weight
-  ReSpool doesn't know keeps the initial weight and price set in Spoolman.
+  ReSpool doesn't know keeps the initial weight and price set in Spoolman; if
+  Spoolman has no initial weight for it either, what is left isn't sent.
 
 **Read usage from Spoolman** (an option, off for new installs) also charges
 increases in Spoolman's `used_weight` that another program recorded, such as

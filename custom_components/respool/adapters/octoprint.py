@@ -55,7 +55,7 @@ from ..const import (
     SUBENTRY_OCTOPRINT,
     SUPPORT_SOURCE,
 )
-from ..models import Slot, SpoolEntry, to_float
+from ..models import Slot, to_float
 from .base import EntityAdapter, Tracked, active_slot_id, device_label, state_value
 from .meter import UsageMeter
 
@@ -133,9 +133,14 @@ async def async_read_job(hass: HomeAssistant, connection: Mapping[str, Any]) -> 
     session = async_get_clientsession(hass, verify_ssl=bool(connection.get(CONF_VERIFY_SSL, True)))
     try:
         async with asyncio.timeout(FETCH_TIMEOUT):
+            # Not followed elsewhere: the key would go along to the other address.
             response = await session.get(
-                job_url(connection[CONF_URL]), headers={"X-Api-Key": connection[CONF_API_KEY]}
+                job_url(connection[CONF_URL]),
+                headers={"X-Api-Key": connection[CONF_API_KEY]},
+                allow_redirects=False,
             )
+            if 300 <= response.status < 400:
+                raise OctoPrintError("redirected", f"OctoPrint answered {response.status}")
             if response.status in (401, 403):
                 raise OctoPrintError("invalid_auth", f"OctoPrint answered {response.status}")
             if response.status != 200:
@@ -146,7 +151,12 @@ async def async_read_job(hass: HomeAssistant, connection: Mapping[str, Any]) -> 
         raise OctoPrintError("cannot_connect", type(err).__name__) from err
     except ValueError as err:
         raise OctoPrintError("not_octoprint", type(err).__name__) from err
-    if not isinstance(body, dict) or "job" not in body:
+    if (
+        not isinstance(body, dict)
+        or "job" not in body
+        or not isinstance(body["job"], dict | None)
+        or not isinstance(body.get("progress"), dict | None)
+    ):
         raise OctoPrintError("not_octoprint", "The answer has no job")
     return body
 
@@ -242,6 +252,17 @@ class OctoPrintAdapter(EntityAdapter):
 
     # ------------------------------------------------------------- connection
 
+    async def async_setup(self) -> None:
+        """Follow the spools too: the notices depend on what is assigned."""
+        self._unsubs.append(self.manager.registry.async_add_listener(self._spool_changed))
+        await super().async_setup()
+
+    @callback
+    def _spool_changed(self, kind: str, spool_id: str) -> None:
+        """A spool was assigned, taken out, or got its Spoolman id."""
+        for group in self.groups():
+            self._check_connected(group[1])
+
     def _connection(self, device_id: str) -> Mapping[str, Any] | None:
         """Return the address and key the user gave ReSpool for a printer."""
         for subentry in self.manager.entry.subentries.values():
@@ -276,13 +297,8 @@ class OctoPrintAdapter(EntityAdapter):
         if self._connection(device_id) is not None:
             return
         assigned = self.manager.registry.spool_in_slot(active_slot_id(self.key, device_id))
-        # With usage read from Spoolman, OctoPrint's plugin counts the prints.
-        needed = assigned is not None and not self.manager.spoolman_reads_usage
+        needed = assigned is not None and not self._spoolman_charges(device_id)
         self._notice(device_id, "octoprint_not_connected" if needed else None)
-
-    async def async_spool_bound(self, slot: Slot, spool: SpoolEntry, source: str) -> None:
-        """Say so when the spool's prints can't be charged."""
-        self._check_connected(slot.slot_id.split(":")[1])
 
     # ------------------------------------------------------------------ slots
 
@@ -317,11 +333,8 @@ class OctoPrintAdapter(EntityAdapter):
 
     def reel_leaves(self, slot_id: str, spool_id: str, late: bool) -> bool:
         """Charge the reel what the open print was seen to use."""
-        device_id = slot_id.split(":")[1]
-        if (meter := self.meters.get(device_id)) is not None:
+        if (meter := self.meters.get(slot_id.split(":")[1])) is not None:
             meter.release()
-        if self._connection(device_id) is None:
-            self._notice(device_id, None)
         return True
 
     def _meter(self, device_id: str) -> UsageMeter:
@@ -352,7 +365,6 @@ class OctoPrintAdapter(EntityAdapter):
 
     def _start(self, device_id: str) -> None:
         """Open a print: the estimate starts again from zero."""
-        self._check_connected(device_id)
         meter = self._meter(device_id)
         job = meter.job
         if job is None or job.get("ending"):

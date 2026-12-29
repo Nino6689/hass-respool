@@ -174,7 +174,7 @@
           "data_description": {
             "device_id": "The printer in Home Assistant's OctoPrint integration.",
             "url": "The address you open OctoPrint at, for example http://192.168.1.30.",
-            "api_key": "Leave empty to keep the current key.",
+            "api_key": "Leave empty to keep the current key. A different server needs its key entered again.",
             "verify_ssl": "Turn off only for an https address with a self-signed certificate."
           }
         }
@@ -184,7 +184,9 @@
         "cannot_connect": "Could not reach that address.",
         "invalid_auth": "OctoPrint refused this API key.",
         "invalid_url": "Enter a full address starting with http:// or https://.",
-        "not_octoprint": "That address answers, but not like OctoPrint. Check that it is the address you open OctoPrint at."
+        "key_needed": "Enter an API key. ReSpool keeps the current one only while the server stays the same.",
+        "not_octoprint": "That address answers, but not like OctoPrint. Check that it is the address you open OctoPrint at.",
+        "redirected": "That address sends ReSpool on to another one. Enter the address your browser shows when OctoPrint is open."
       },
       "abort": {
         "no_octoprint": "Set up Home Assistant's OctoPrint integration first. ReSpool follows the printer through it.",

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import timedelta
 from types import SimpleNamespace
 from typing import Any
@@ -334,6 +335,9 @@ async def test_sd_card_print_charges_nothing(
         ({"status": 502}, "OctoPrint answered 502"),
         ({"text": "<html>"}, "JSONDecodeError"),
         ({"json": {"error": "secret"}}, "The answer has no job"),
+        ({"json": {"job": ["secret"]}}, "The answer has no job"),
+        ({"json": {"job": {}, "progress": "secret"}}, "The answer has no job"),
+        ({"status": 302, "headers": {"Location": "http://secret"}}, "OctoPrint answered 302"),
     ],
 )
 async def test_read_failures_are_kept_short(
@@ -391,6 +395,18 @@ async def test_the_integrations_own_key_is_never_used(
     assert notice(hass, printer) is None
 
 
+async def test_malformed_answer_still_ends_the_print(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    printer = await bound(hass)
+    answer(aioclient_mock, job(4000, 50))
+    await step(hass, printer, "state", "printing")
+    answer(aioclient_mock, {"job": ["no"], "progress": {}})
+    await step(hass, printer, "state", "operational")
+    await settle(hass)
+    assert consumed(hass) == grams(hass, 2000)
+
+
 async def test_no_notice_without_a_need(hass: HomeAssistant) -> None:
     """No spool assigned, or prints counted by OctoPrint's Spoolman plugin."""
     printer = add_octoprint(hass)
@@ -409,7 +425,12 @@ async def test_no_notice_without_a_need(hass: HomeAssistant) -> None:
             remember=False,
         )
         await hass.async_block_till_done()
+    # Not in Spoolman yet: nothing counts the prints.
+    assert notice(hass, printer) == "octoprint_not_connected"
+    manager(hass).registry.set_alias(SPOOL_ID, "spoolman_id", "7")
     assert notice(hass, printer) is None
+    manager(hass).registry.set_alias(SPOOL_ID, "spoolman_id", None)
+    assert notice(hass, printer) == "octoprint_not_connected"
 
 
 async def test_refused_key_raises_a_notice(
@@ -529,13 +550,17 @@ async def test_connect_a_printer(hass: HomeAssistant, aioclient_mock: AiohttpCli
         "api_key": f"{API_KEY} ",
         "verify_ssl": True,
     }
-    result = await configure(result["flow_id"], form | {"url": "octopi.local"})
-    assert result["errors"] == {"url": "invalid_url"}
+    for url in ("octopi.local", "http://octopi.local:port"):
+        result = await configure(result["flow_id"], form | {"url": url})
+        assert result["errors"] == {"url": "invalid_url"}
+    result = await configure(result["flow_id"], form | {"api_key": " "})
+    assert result["errors"] == {"api_key": "key_needed"}
     for failure, errors in (
         ({"exc": aiohttp.ClientError()}, {"url": "cannot_connect"}),
         ({"exc": TimeoutError()}, {"url": "cannot_connect"}),
         ({"status": 403}, {"api_key": "invalid_auth"}),
         ({"status": 404}, {"url": "not_octoprint"}),
+        ({"status": 301, "headers": {"Location": "http://x"}}, {"url": "redirected"}),
         ({"text": "<html>"}, {"url": "not_octoprint"}),
         ({"json": ["no"]}, {"url": "not_octoprint"}),
     ):
@@ -575,8 +600,13 @@ async def test_edit_a_connection(hass: HomeAssistant, aioclient_mock: AiohttpCli
         "url": ADDRESS,
         "verify_ssl": True,
     }
-    moved = "https://octopi.local:5000/octoprint"
+    moved = f"{ADDRESS}/octoprint"
     form = {"device_id": printer.printer_device.id, "url": moved, "verify_ssl": False}
+    # It only ever goes to the server it was given for, not even to try.
+    for other in ("http://octopi.example", "https://octopi.local", "http://octopi.local:81"):
+        result = await configure(result["flow_id"], form | {"url": other})
+        assert result["errors"] == {"api_key": "key_needed"}
+    assert aioclient_mock.call_count == 0
     aioclient_mock.get(f"{moved}/api/job", json=job(None, None))
     result = await configure(result["flow_id"], form)
     assert result["type"] is FlowResultType.ABORT
@@ -591,6 +621,35 @@ async def test_edit_a_connection(hass: HomeAssistant, aioclient_mock: AiohttpCli
     await hass.async_block_till_done()
     subentries = hass.config_entries.async_loaded_entries(DOMAIN)[0].subentries
     assert subentries["octoprint"].data["api_key"] == "NEWKEY"
+
+
+async def test_one_connection_from_two_forms(hass: HomeAssistant) -> None:
+    """Both forms pass the first look while OctoPrint is still answering."""
+    printer = add_octoprint(hass)
+    respool = await setup_respool(hass)
+    form = connection(printer)["data"]
+    flows = [await start_flow(hass), await start_flow(hass)]
+    answering = asyncio.Event()
+
+    async def read(*_: Any) -> dict[str, Any]:
+        await answering.wait()
+        return job(None, None)
+
+    with patch("custom_components.respool.config_flow.async_read_job", read):
+        tasks = [
+            asyncio.create_task(
+                hass.config_entries.subentries.async_configure(flow["flow_id"], form)
+            )
+            for flow in flows
+        ]
+        await asyncio.sleep(0)
+        answering.set()
+        results = await asyncio.gather(*tasks)
+    await hass.async_block_till_done()
+    assert sorted(r["type"] for r in results) == [FlowResultType.CREATE_ENTRY, FlowResultType.FORM]
+    refused = next(r for r in results if r["type"] is FlowResultType.FORM)
+    assert refused["errors"] == {"device_id": "already_connected"}
+    assert len(respool.subentries) == 1
 
 
 async def test_connect_needs_the_octoprint_integration(hass: HomeAssistant) -> None:
