@@ -7,6 +7,7 @@ from unittest.mock import patch
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.components.diagnostics import (
@@ -17,7 +18,15 @@ from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 from custom_components.respool.const import DOMAIN
 from custom_components.respool.spoolman import NotSpoolman, SpoolmanError
 
-from .helpers import SPOOL_ID, add_anycubic, setup_respool, spool_record
+from . import test_octoprint
+from .helpers import (
+    SPOOL_ID,
+    add_anycubic,
+    add_from_fixture,
+    set_state,
+    setup_respool,
+    spool_record,
+)
 
 VALIDATE = "custom_components.respool.config_flow.async_validate_spoolman"
 
@@ -158,3 +167,70 @@ async def test_diagnostics_redacts(
     assert spool["tag_uids"] == "**REDACTED**"
     assert data["slots"]
     assert data["manager"]["spoolman"]["url"] == "http://spoolman.local:7912"
+
+
+async def test_diagnostics_leave_the_users_account_and_names_out(
+    hass: HomeAssistant, hass_client: ClientSessionGenerator
+) -> None:
+    """The file is attached to public issues: only what the adapters read goes in."""
+    dev_reg = dr.async_get(hass)
+    bambu = add_from_fixture(hass, "bambu_p1s.json")
+    # ha-bambulab's account sensors, on a device named after the profile.
+    makerworld = dev_reg.async_get_or_create(
+        config_entry_id=bambu.config_entry.entry_id,
+        identifiers={("bambu_lab", "makerworld_account_1")},
+        name="MakerWorld (Jane Profile)",
+    )
+    points = er.async_get(hass).async_get_or_create(
+        "sensor",
+        "bambu_lab",
+        "makerworld_1_makerworld_points",
+        config_entry=bambu.config_entry,
+        device_id=makerworld.id,
+        translation_key="makerworld_points",
+    )
+    hass.states.async_set(points.entity_id, "points-of-jane")
+    # Every followed device named by the user, as Home Assistant shows it.
+    printers = [bambu, add_anycubic(hass), test_octoprint.add_octoprint(hass)]
+    for printer in printers:
+        for device in {d.id: d for d in (printer.printer_device, *printer.unit_devices)}.values():
+            dev_reg.async_update_device(device.id, name_by_user="Jane's kitchen")
+        for entity_id in printer.entities.values():
+            if (state := hass.states.get(entity_id)) is not None:
+                set_state(hass, entity_id, state.state, friendly_name="Jane's kitchen Slot")
+    entry = await setup_respool(hass, subentries=[test_octoprint.connection(printers[2])])
+    # Recognised by the ACE, so the slot's names are in the spool record too.
+    await entry.runtime_data.async_apply(
+        [{"type": "upsert", "spool": spool_record()}], remember=False
+    )
+    await hass.async_block_till_done()
+    assert "Jane's kitchen" in str(entry.runtime_data.registry.records())
+
+    data = await get_diagnostics_for_config_entry(hass, hass_client, entry)
+    text = str(data)
+    for private in (
+        "Jane Profile",
+        "points-of-jane",
+        "makerworld",
+        "Jane's kitchen",
+        test_octoprint.API_KEY,
+        test_octoprint.INTEGRATION_DATA["api_key"],
+        "octopi.local",
+    ):
+        assert private not in text, private
+    # What a field report needs is still there, for every printer.
+    snapshot = data["printer_integrations"]
+    assert {e["platform"] for e in snapshot["entities"]} == {
+        "anycubic_cloud",
+        "bambu_lab",
+        "octoprint",
+    }
+    assert {p.printer_device.id for p in printers} <= {d["id"] for d in snapshot["devices"]}
+    followed = {
+        tracked.entity_id
+        for adapter in entry.runtime_data.adapters.values()
+        for tracked in getattr(adapter, "tracked", {}).values()
+    }
+    assert {s["entity_id"] for s in snapshot["states"]} == followed
+    spool = next(s for s in data["spools"] if s["id"] == SPOOL_ID)
+    assert spool["slot"]["slot_id"].startswith("anycubic:")
