@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.3.0 – 2026-12-29
+
+- **OctoPrint needs a connection of its own.** ReSpool no longer uses the
+  address and API key you gave Home Assistant's OctoPrint integration. Add
+  them once per printer under **Settings → Devices & services → ReSpool → Add
+  OctoPrint connection**. Until then its prints are not charged, and a notice
+  under **Settings → Repairs** says so. A notice also appears when OctoPrint
+  refuses the key.
+- Diagnostics hold only the entities ReSpool reads and their devices. Before,
+  they held every sensor of the printer integrations, such as the Bambu Lab
+  integration's MakerWorld account figures and profile name. The names you
+  gave your devices are now left out too, also from slots and spools. If you
+  posted a diagnostics file from an earlier version, check it for these.
+- Fixed (Anycubic): a spool without a full weight overwrote the slot's spool
+  weight with 1000 g. ReSpool now only writes a weight the spool has.
+- Fixed (Spoolman): a spool without a full weight likewise overwrote the
+  initial weight, and the price, set in Spoolman. What is left is now counted
+  from Spoolman's own initial weight.
+- README: links to the ReSpool app.
+
 ## 0.2.3 – 2026-12-27
 
 - A print during which a reel is swapped is now split between the reels.

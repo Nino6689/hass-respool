@@ -1,15 +1,18 @@
 # ReSpool for Home Assistant
 
 ReSpool keeps one record per filament reel in Home Assistant. The reel gets a
-stable spool ID, usually from the NFC tag the ReSpool phone app writes or
-reads. ReSpool then follows that reel across your printers: which
+stable spool ID, usually from the NFC tag the ReSpool phone app
+([App Store](https://apps.apple.com/app/id6797200396),
+[Google Play](https://play.google.com/store/apps/details?id=com.nino6689.spooltags))
+writes or reads. ReSpool then follows that reel across your printers: which
 slot it sits in, how much it has used, and how much is left.
 
 It reads the slot and usage data that your printer integrations already
 expose, and it talks to the ReSpool phone app over Home Assistant's WebSocket
-API. It doesn't talk to any printer directly. Where the printer integration
-offers a write action, ReSpool can also set a slot's material and colour when
-you load a reel from the app.
+API. It doesn't talk to any printer directly, except to ask OctoPrint how much
+filament a print uses, with an API key you give it for that. Where the printer
+integration offers a write action, ReSpool can also set a slot's material and
+colour when you load a reel from the app.
 
 ## What you get
 
@@ -101,13 +104,13 @@ charged to it. Change it during a print and the print is split.
 
 | Printer integration | Slots | Usage | Writes to the printer |
 | --- | --- | --- | --- |
-| Anycubic Cloud & LAN (`anycubic_cloud`), ACE Pro, up to two units | verified | verified, from `…_filament_used`; falls back to drops in `…_filament_remaining` | sets the slot's material and colour, and the reel's start weight: unverified on hardware |
+| Anycubic Cloud & LAN (`anycubic_cloud`), ACE Pro, up to two units | verified | verified, from `…_filament_used`; falls back to drops in `…_filament_remaining` | sets the slot's material and colour, and the reel's start weight if the spool's full weight is known: unverified on hardware |
 | Bambu Lab (`bambu_lab`, greghesp/ha-bambulab v3.0.1), AMS and AMS HT units, external spool | from upstream source | from upstream source: grams per tray from `print_weight` at the end of a print (scaled by progress for failed prints); falls back to drops in `remain` | `bambu_lab.set_filament`, only with Developer Mode (LAN) on: unverified on hardware |
 | Creality (`ha_creality_ws` v0.9.10), CFS and external spool | from upstream source | from upstream source: length used × active slot; falls back to drops in percent | `set_cfs_material`: unverified on hardware, refused while printing |
 | Elegoo (`elegoo_printer`), Canvas or single spool | from upstream source | from upstream source: grams per tool at the end of a print | none: the integration has no write action |
 | PrusaLink (core) | from upstream source: one slot per printer showing the loaded material | **none**: core PrusaLink exposes no filament weight or length | none |
 | Moonraker / Klipper (`moonraker`, marcolivierarsenault/moonraker-home-assistant 1.15.1, `e20ac3a1`) | from upstream source: one active spool per printer | from upstream source: each print's `filament_used` (metres) when it completes, is cancelled or fails, turned into grams with the spool's diameter and density | none |
-| OctoPrint (core `octoprint`, Home Assistant 2026.12.2) | from upstream source: one active spool per printer | from upstream source: OctoPrint's filament estimate for the file (`/api/job`) times the share printed, charged when the print ends | none |
+| OctoPrint (core `octoprint`, Home Assistant 2026.12.2) | from upstream source: one active spool per printer | from upstream source: OctoPrint's filament estimate for the file (`/api/job`) times the share printed, charged when the print ends. Needs [a connection of its own](#connecting-octoprint) | none |
 | ReSpool slot contract (any integration following [docs/SLOT_CONTRACT.md](docs/SLOT_CONTRACT.md)) | from the spec: a slot per marked sensor, recognised by `tag_uid` or `sku` | from the spec: increases of the slot's cumulative grams | none |
 | Custom slots (any printer, entities you pick) | manual: a slot, or an active spool without a material entity | manual: increases of your filament-used entity (mass or length, cumulative or per print) | n/a |
 | Manual slots | yes | from scale readings and `respool.consume` | n/a |
@@ -142,10 +145,10 @@ Upstream gaps worth knowing about:
     from Spoolman instead, so it is not counted twice.
 - **OctoPrint.**
   - Home Assistant's OctoPrint integration has no filament sensor, so ReSpool
-    reads one thing from OctoPrint itself, with the address and API key you
-    gave that integration: `GET /api/job`, about every 30 seconds during a
-    print and once when it ends. It never sends OctoPrint a command, and the
-    key is not logged or put in diagnostics.
+    reads one thing from OctoPrint itself, with
+    [an address and API key you give it](#connecting-octoprint): `GET
+    /api/job`, about every 30 seconds during a print and once when it ends. It
+    never sends OctoPrint a command.
   - The figure is an estimate: the slicer's filament length for the file
     (from OctoPrint's G-code analysis) times the share of the file printed.
     A cancelled print is charged up to where it stopped.
@@ -207,7 +210,31 @@ name and, all optional:
 Edit or delete a custom slot from the same page. Entities are kept by
 registry id, so renaming them doesn't break the slot.
 
+## Connecting OctoPrint
+
+ReSpool follows an OctoPrint printer through Home Assistant's OctoPrint
+integration, so set that up first. To count filament it also needs an address
+and API key of its own; it never uses the ones you gave that integration.
+
+1. In OctoPrint, open your user's settings → **Application Keys** and make a
+   key for ReSpool.
+2. In Home Assistant, go to **Settings → Devices & services → ReSpool → Add
+   OctoPrint connection**. Pick the printer, then enter OctoPrint's address
+   and the key. ReSpool checks them before it saves.
+
+Without a connection the printer still has its active spool, but its prints
+are not charged. A notice under **Settings → Repairs** says so once you assign
+a spool. You don't need a connection if ReSpool reads usage from Spoolman.
+
+**Updating from 0.2.x:** those versions used the OctoPrint integration's key.
+Add a connection once for each OctoPrint printer.
+
 ## Using it with the app
+
+Get the ReSpool app from the
+[App Store](https://apps.apple.com/app/id6797200396) (iPhone) or
+[Google Play](https://play.google.com/store/apps/details?id=com.nino6689.spooltags)
+(Android).
 
 1. In the ReSpool app, connect to your Home Assistant.
 2. Scan a reel. The app sends the spool to Home Assistant with
@@ -232,7 +259,8 @@ With a Spoolman URL set, ReSpool:
 - stores the ReSpool ID in the Spoolman extra field `respool_id`, which
   ReSpool registers itself;
 - pushes weight, location, price and archive changes. When ReSpool's
-  remaining weight changes, it replaces Spoolman's.
+  remaining weight changes, it replaces Spoolman's. A spool whose full weight
+  ReSpool doesn't know keeps the initial weight and price set in Spoolman.
 
 **Read usage from Spoolman** (an option, off for new installs) also charges
 increases in Spoolman's `used_weight` that another program recorded, such as
@@ -267,6 +295,13 @@ https://github.com/Nino6689/hass-respool/blob/main/blueprints/automation/respool
   diagnostics.
 - **The Spoolman URL** keeps only its host in diagnostics. It never includes
   a user name or password in `respool/info`.
+- **OctoPrint's address and API key** are kept in ReSpool's own settings in
+  Home Assistant. They are not logged or put in diagnostics, and ReSpool never
+  reads another integration's credentials.
+- **Diagnostics** hold only the printer entities ReSpool reads, and their
+  devices: nothing else those integrations offer, such as account figures. The
+  names you gave your devices are left out, though an entity id can still
+  contain one.
 
 ## Development
 
