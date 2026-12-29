@@ -51,8 +51,22 @@ def totals_identifier(entry_id: str) -> tuple[str, str]:
 
 
 # What a field report snapshot keeps (docs/FIELD_REPORTS.md): the domains
-# adapters read, without the attributes that can carry a credential.
-SNAPSHOT_DOMAINS = frozenset({"sensor", "binary_sensor", "number", "select", "text", "switch"})
+# adapters read and the helpers a custom slot can, without the attributes that
+# can carry a credential.
+SNAPSHOT_DOMAINS = frozenset(
+    {
+        "sensor",
+        "binary_sensor",
+        "number",
+        "select",
+        "text",
+        "switch",
+        "input_boolean",
+        "input_number",
+        "input_select",
+        "input_text",
+    }
+)
 # friendly_name repeats the name the user gave the device.
 SNAPSHOT_DROP = frozenset({"entity_picture", "access_token", "friendly_name"})
 

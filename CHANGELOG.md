@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.1 – 2026-12-29
+
+- OctoPrint: the API key only goes to the address you entered. ReSpool no
+  longer follows a redirect to another one, and asks for the key again when
+  you change the connection to a different server.
+- OctoPrint: the notice about a missing connection also shows with **Read
+  usage from Spoolman** on, while the assigned spool isn't in Spoolman. An
+  answer ReSpool can't read no longer leaves a print open, and one printer
+  can't get two connections.
+- Fixed (Spoolman): a guessed full weight was still sent when the Spoolman
+  spool had no initial weight, overriding the filament's.
+- Diagnostics include the helpers (such as `input_number`) a custom slot reads.
+
 ## 0.3.0 – 2026-12-29
 
 - **OctoPrint needs a connection of its own.** ReSpool no longer uses the

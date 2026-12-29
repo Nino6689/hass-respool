@@ -101,6 +101,8 @@ class FakeSpoolman:
             spool = self.spools[spool_id]
             changes = dict(payload)
             if "remaining_weight" in changes:
+                if spool["initial_weight"] is None:
+                    raise SpoolmanError("HTTP 400: initial_weight is not set", 400)
                 spool["used_weight"] = spool["initial_weight"] - changes.pop("remaining_weight")
             spool.update(changes)
             return self._spool_out(spool)
@@ -320,6 +322,45 @@ async def test_guessed_full_weight_leaves_spoolmans_alone(
     await apply(hass, {"type": "upsert", "spool": {"id": SPOOL_ID, "full_g": 800}})
     await sync(hass)
     assert (remote["initial_weight"], remote["used_weight"], remote["price"]) == (800, 300, 16.0)
+
+
+async def test_guess_is_not_sent_when_spoolman_has_no_weight(
+    hass: HomeAssistant, spoolman: FakeSpoolman
+) -> None:
+    """Spoolman then goes by the filament's weight, which a guess would override."""
+    spoolman.filaments[5] = {
+        "id": 5,
+        "name": "PLA",
+        "density": 1.24,
+        "diameter": 1.75,
+        "weight": 750,
+    }
+    spoolman.spools[6] = {
+        "id": 6,
+        "filament_id": 5,
+        "initial_weight": None,
+        "used_weight": 0.0,
+        "price": 15.0,
+        "archived": False,
+        "extra": {"respool_id": json.dumps(SPOOL_ID)},
+    }
+    await setup_respool(hass, {"spoolman_url": URL})
+    record = spool_record(price_per_kg=20, location="Shelf A")
+    del record["full_g"]
+    await apply(
+        hass,
+        {"type": "upsert", "spool": record},
+        {"type": "consume", "id": SPOOL_ID, "grams": 100},
+    )
+    await sync(hass)
+    remote = spoolman.spools[6]
+    assert (remote["initial_weight"], remote["price"]) == (None, 15.0)
+    assert remote["location"] == "Shelf A"
+    assert manager(hass).spoolman.last_error is None
+    # With a full weight in the record, everything goes.
+    await apply(hass, {"type": "upsert", "spool": {"id": SPOOL_ID, "full_g": 750}})
+    await sync(hass)
+    assert (remote["initial_weight"], remote["used_weight"], remote["price"]) == (750, 100, 15.0)
 
 
 async def test_mirror_archives_deleted_spools(hass: HomeAssistant, spoolman: FakeSpoolman) -> None:
