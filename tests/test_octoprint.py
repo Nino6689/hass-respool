@@ -8,7 +8,10 @@ from typing import Any
 from unittest.mock import patch
 
 import aiohttp
+from homeassistant.config_entries import SOURCE_RECONFIGURE, SOURCE_USER
 from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import device_registry as dr, issue_registry as ir
 from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant_custom_component.common import (
@@ -22,6 +25,7 @@ from custom_components.respool.adapters.meter import SETTLE_SECONDS
 from custom_components.respool.adapters.octoprint import (
     MIN_FETCH_INTERVAL,
     NOTE,
+    NOTE_CONNECT,
     NOTE_SPOOLMAN,
     OctoPrintAdapter,
     job_summary,
@@ -33,16 +37,19 @@ from custom_components.respool.const import DOMAIN, EVENT_CONSUMED
 
 from .helpers import SPOOL_ID, FakePrinter, add_from_fixture, set_state, setup_respool, spool_record
 
-ENTRY_DATA = {
+# What Home Assistant's OctoPrint integration stores: ReSpool never uses it.
+INTEGRATION_DATA = {
     "host": "octopi.local",
     "port": 80,
     "path": "/",
     "ssl": False,
     "verify_ssl": True,
     "username": "pi",
-    "api_key": "SECRETKEY0123",
+    "api_key": "INTEGRATIONKEY",
 }
-JOB_URL = "http://octopi.local/api/job"
+ADDRESS = "http://octopi.local"
+API_KEY = "SECRETKEY0123"
+JOB_URL = f"{ADDRESS}/api/job"
 
 
 def manager(hass: HomeAssistant):
@@ -83,17 +90,31 @@ async def settle(hass: HomeAssistant) -> None:
     await hass.async_block_till_done()
 
 
-def add_octoprint(hass: HomeAssistant, data: dict | None = None) -> FakePrinter:
+def add_octoprint(hass: HomeAssistant) -> FakePrinter:
     printer = add_from_fixture(hass, "octoprint_mk3.json")
-    hass.config_entries.async_update_entry(
-        printer.config_entry, data=ENTRY_DATA if data is None else data
-    )
+    hass.config_entries.async_update_entry(printer.config_entry, data=INTEGRATION_DATA)
     return printer
 
 
-async def bound(hass: HomeAssistant, data: dict | None = None, **options) -> FakePrinter:
-    printer = add_octoprint(hass, data)
-    await setup_respool(hass, options or None)
+def connection(printer: FakePrinter) -> dict[str, Any]:
+    """The connection the user gives ReSpool for a printer, as a subentry."""
+    return {
+        "subentry_id": "octoprint",
+        "subentry_type": "octoprint",
+        "title": "OctoPrint",
+        "unique_id": None,
+        "data": {
+            "device_id": printer.printer_device.id,
+            "url": ADDRESS,
+            "api_key": API_KEY,
+            "verify_ssl": True,
+        },
+    }
+
+
+async def bound(hass: HomeAssistant, *, connected: bool = True, **options) -> FakePrinter:
+    printer = add_octoprint(hass)
+    await setup_respool(hass, options, [connection(printer)] if connected else [])
     await manager(hass).async_apply(
         [
             {"type": "upsert", "spool": spool_record(aliases={})},
@@ -132,14 +153,13 @@ def test_printing_state() -> None:
 
 
 def test_job_url() -> None:
-    assert str(job_url(ENTRY_DATA)) == JOB_URL
+    assert str(job_url(ADDRESS)) == JOB_URL
+    assert str(job_url(f"{ADDRESS}/")) == JOB_URL
+    assert str(job_url(f"{ADDRESS}/?#temp")) == JOB_URL
     assert (
-        str(job_url(ENTRY_DATA | {"ssl": True, "port": 5000, "path": "/octoprint/"}))
+        str(job_url("https://octopi.local:5000/octoprint/"))
         == "https://octopi.local:5000/octoprint/api/job"
     )
-    assert str(job_url(ENTRY_DATA | {"path": ""})) == JOB_URL
-    with pytest.raises(KeyError):
-        job_url({"port": 80})
 
 
 def test_used_estimate() -> None:
@@ -197,7 +217,7 @@ def test_classify() -> None:
 
 async def test_one_active_slot_per_printer(hass: HomeAssistant) -> None:
     printer = add_octoprint(hass)
-    await setup_respool(hass)
+    await setup_respool(hass, subentries=[connection(printer)])
     slots = manager(hass).public_slots()
     assert len(slots) == 1
     slot = slots[0]
@@ -223,7 +243,7 @@ async def test_print_is_charged_from_the_estimate(
     events = async_capture_events(hass, EVENT_CONSUMED)
     answer(aioclient_mock, job(4000, 0))
     await step(hass, printer, "state", "printing")
-    assert aioclient_mock.mock_calls[0][3]["X-Api-Key"] == "SECRETKEY0123"
+    assert aioclient_mock.mock_calls[0][3]["X-Api-Key"] == API_KEY
     answer(aioclient_mock, job(4000, 25))
     await later(hass, printer, "25")
     # Paused still counts as the same print.
@@ -311,6 +331,9 @@ async def test_sd_card_print_charges_nothing(
         ({"exc": aiohttp.ClientError("http://octopi.local secret")}, "ClientError"),
         ({"exc": TimeoutError()}, "TimeoutError"),
         ({"status": 403}, "OctoPrint answered 403"),
+        ({"status": 502}, "OctoPrint answered 502"),
+        ({"text": "<html>"}, "JSONDecodeError"),
+        ({"json": {"error": "secret"}}, "The answer has no job"),
     ],
 )
 async def test_read_failures_are_kept_short(
@@ -331,15 +354,75 @@ async def test_read_failures_are_kept_short(
     assert adapter.errors == {}
 
 
-async def test_entry_without_a_key(
+def notice(hass: HomeAssistant, printer: FakePrinter) -> str | None:
+    """Return which repair notice the printer's connection has."""
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, f"octoprint_{printer.printer_device.id}")
+    if issue is None:
+        return None
+    assert issue.translation_placeholders == {"printer": "OctoPrint"}
+    return issue.translation_key
+
+
+async def test_the_integrations_own_key_is_never_used(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
-    data = {k: v for k, v in ENTRY_DATA.items() if k != "api_key"}
-    printer = await bound(hass, data)
+    """After an update from 0.2.3: a spool assigned, and no connection yet."""
+    printer = await bound(hass, connected=False)
+    events = async_capture_events(hass, EVENT_CONSUMED)
+    answer(aioclient_mock, job(4000, 50))
+    assert manager(hass).public_slots()[0]["write_note"] == NOTE_CONNECT
+    assert notice(hass, printer) == "octoprint_not_connected"
     await step(hass, printer, "state", "printing")
-    adapter = manager(hass).adapters["octoprint"]
-    assert adapter.errors[printer.printer_device.id].startswith("The OctoPrint entry")
+    await later(hass, printer, "50")
+    await step(hass, printer, "state", "operational")
+    await settle(hass)
     assert aioclient_mock.call_count == 0
+    assert events == []
+    diagnostics = manager(hass).adapters["octoprint"].diagnostics()
+    assert diagnostics["connected"] == {printer.printer_device.id: False}
+
+    # The notice comes back with a restart, and goes with the spool.
+    respool = hass.config_entries.async_loaded_entries(DOMAIN)[0]
+    await hass.config_entries.async_reload(respool.entry_id)
+    await hass.async_block_till_done()
+    assert notice(hass, printer) == "octoprint_not_connected"
+    await manager(hass).async_apply([{"type": "unassign", "id": SPOOL_ID}], remember=False)
+    await hass.async_block_till_done()
+    assert notice(hass, printer) is None
+
+
+async def test_no_notice_without_a_need(hass: HomeAssistant) -> None:
+    """No spool assigned, or prints counted by OctoPrint's Spoolman plugin."""
+    printer = add_octoprint(hass)
+    respool = await setup_respool(hass)
+    assert notice(hass, printer) is None
+    await hass.config_entries.async_remove(respool.entry_id)
+    with patch("custom_components.respool.spoolman.SpoolmanMirror.async_start"):
+        await setup_respool(
+            hass, {"spoolman_url": "http://spoolman.local:7912", "spoolman_read_usage": True}
+        )
+        await manager(hass).async_apply(
+            [
+                {"type": "upsert", "spool": spool_record(aliases={})},
+                {"type": "assign", "id": SPOOL_ID, "slot_id": active(printer)},
+            ],
+            remember=False,
+        )
+        await hass.async_block_till_done()
+    assert notice(hass, printer) is None
+
+
+async def test_refused_key_raises_a_notice(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    printer = await bound(hass)
+    assert notice(hass, printer) is None
+    answer(aioclient_mock, status=403)
+    await step(hass, printer, "state", "printing")
+    assert notice(hass, printer) == "octoprint_refused"
+    answer(aioclient_mock, job(4000, 50))
+    await later(hass, printer, "50")
+    assert notice(hass, printer) is None
 
 
 async def test_print_under_way_at_startup(
@@ -348,7 +431,7 @@ async def test_print_under_way_at_startup(
     printer = add_octoprint(hass)
     set_state(hass, printer.entities["state"], "printing")
     answer(aioclient_mock, job(2000, 50))
-    await setup_respool(hass)
+    await setup_respool(hass, subentries=[connection(printer)])
     await manager(hass).async_apply(
         [
             {"type": "upsert", "spool": spool_record(aliases={})},
@@ -368,7 +451,7 @@ async def test_no_spool_assigned_charges_nothing(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
     printer = add_octoprint(hass)
-    await setup_respool(hass)
+    await setup_respool(hass, subentries=[connection(printer)])
     events = async_capture_events(hass, EVENT_CONSUMED)
     answer(aioclient_mock, job(4000, 10))
     await step(hass, printer, "state", "printing")
@@ -407,3 +490,111 @@ async def test_unload_cancels_reads(
     entry = hass.config_entries.async_loaded_entries(DOMAIN)[0]
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
+
+
+# ------------------------------------------------------------ connection flow
+
+
+async def start_flow(hass: HomeAssistant, subentry_id: str | None = None) -> dict[str, Any]:
+    respool = hass.config_entries.async_loaded_entries(DOMAIN)[0]
+    context = {"source": SOURCE_USER}
+    if subentry_id is not None:
+        context = {"source": SOURCE_RECONFIGURE, "subentry_id": subentry_id}
+    return await hass.config_entries.subentries.async_init(
+        (respool.entry_id, "octoprint"), context=context
+    )
+
+
+def suggested(result: dict[str, Any]) -> dict[str, Any]:
+    """Return what a form sends to the browser."""
+    return {
+        str(key): key.description["suggested_value"]
+        for key in result["data_schema"].schema
+        if key.description
+    }
+
+
+async def test_connect_a_printer(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    """The whole way: a notice, the form, its errors, and the next print is charged."""
+    printer = await bound(hass, connected=False)
+    dr.async_get(hass).async_update_device(printer.printer_device.id, name_by_user="Prusa")
+    configure = hass.config_entries.subentries.async_configure
+    result = await start_flow(hass)
+    assert result["type"] is FlowResultType.FORM
+    # Nothing is taken from the OctoPrint integration, not even as a suggestion.
+    assert suggested(result) == {}
+    form = {
+        "device_id": printer.printer_device.id,
+        "url": f" {ADDRESS}/ ",
+        "api_key": f"{API_KEY} ",
+        "verify_ssl": True,
+    }
+    result = await configure(result["flow_id"], form | {"url": "octopi.local"})
+    assert result["errors"] == {"url": "invalid_url"}
+    for failure, errors in (
+        ({"exc": aiohttp.ClientError()}, {"url": "cannot_connect"}),
+        ({"exc": TimeoutError()}, {"url": "cannot_connect"}),
+        ({"status": 403}, {"api_key": "invalid_auth"}),
+        ({"status": 404}, {"url": "not_octoprint"}),
+        ({"text": "<html>"}, {"url": "not_octoprint"}),
+        ({"json": ["no"]}, {"url": "not_octoprint"}),
+    ):
+        aioclient_mock.clear_requests()
+        aioclient_mock.get(JOB_URL, **failure)
+        result = await configure(result["flow_id"], form)
+        assert result["type"] is FlowResultType.FORM
+        assert result["errors"] == errors
+    answer(aioclient_mock, job(None, None, "Operational"))
+    result = await configure(result["flow_id"], form)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == "Prusa"
+    assert result["data"] == form | {"url": ADDRESS, "api_key": API_KEY}
+    await hass.async_block_till_done()
+
+    assert notice(hass, printer) is None
+    assert manager(hass).public_slots()[0]["write_note"] == NOTE
+    answer(aioclient_mock, job(4000, 10))
+    await step(hass, printer, "state", "printing")
+    answer(aioclient_mock, job(4000, 100, "Operational"))
+    await step(hass, printer, "state", "operational")
+    await settle(hass)
+    assert consumed(hass) == grams(hass, 4000)
+
+    # One connection per printer.
+    result = await configure((await start_flow(hass))["flow_id"], form)
+    assert result["errors"] == {"device_id": "already_connected"}
+
+
+async def test_edit_a_connection(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    printer = await bound(hass)
+    configure = hass.config_entries.subentries.async_configure
+    result = await start_flow(hass, "octoprint")
+    # The stored key stays in Home Assistant.
+    assert suggested(result) == {
+        "device_id": printer.printer_device.id,
+        "url": ADDRESS,
+        "verify_ssl": True,
+    }
+    moved = "https://octopi.local:5000/octoprint"
+    form = {"device_id": printer.printer_device.id, "url": moved, "verify_ssl": False}
+    aioclient_mock.get(f"{moved}/api/job", json=job(None, None))
+    result = await configure(result["flow_id"], form)
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    assert aioclient_mock.mock_calls[-1][3]["X-Api-Key"] == API_KEY
+    await hass.async_block_till_done()
+    subentries = hass.config_entries.async_loaded_entries(DOMAIN)[0].subentries
+    assert subentries["octoprint"].data == form | {"api_key": API_KEY}
+
+    result = await start_flow(hass, "octoprint")
+    await configure(result["flow_id"], form | {"api_key": "NEWKEY"})
+    await hass.async_block_till_done()
+    subentries = hass.config_entries.async_loaded_entries(DOMAIN)[0].subentries
+    assert subentries["octoprint"].data["api_key"] == "NEWKEY"
+
+
+async def test_connect_needs_the_octoprint_integration(hass: HomeAssistant) -> None:
+    await setup_respool(hass)
+    result = await start_flow(hass)
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "no_octoprint"

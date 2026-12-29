@@ -11,15 +11,16 @@ Read from homeassistant 2026.12.2, homeassistant/components/octoprint:
   so on. The `Printing` binary sensor is not used: it goes off while paused.
 * `Job Percentage-…` (sensor.py#L167-190) is the job's completion; the core
   coordinator refreshes it every 30 seconds (__init__.py#L250).
-* The config entry stores host, port, path, ssl, verify_ssl and api_key
-  (config_flow.py#L39-56, __init__.py#L242-248).
 
-Core exposes no filament figure, so ReSpool reads one more thing itself, with
-the connection the user gave the OctoPrint integration: `GET /api/job`, whose
-`job.filament.{tool}.length` is the file's filament length in millimetres
-from OctoPrint's G-code analysis and `progress.completion` the share printed
-(OctoPrint REST API, "Job operations" and "Job information"). It only reads;
-it never sends a command, and the API key is never logged or kept elsewhere.
+Core exposes no filament figure, so ReSpool reads one more thing itself:
+`GET /api/job`, whose `job.filament.{tool}.length` is the file's filament
+length in millimetres from OctoPrint's G-code analysis and
+`progress.completion` the share printed (OctoPrint REST API, "Job operations"
+and "Job information"). It uses the address and API key the user gives ReSpool
+for that printer (a config subentry, see OctoPrintFlow), never those of the
+OctoPrint integration. Without them the printer keeps its slot, but nothing is
+charged, and a repair notice says so once a spool is assigned. ReSpool only
+reads; it never sends a command, and the API key is never logged.
 
 The figure is an estimate: the slicer's length times the share of the file
 sent. Files printed from the printer's SD card have no analysis, so nothing is
@@ -35,13 +36,26 @@ import time
 from typing import Any
 
 import aiohttp
+from homeassistant.const import CONF_API_KEY, CONF_DEVICE_ID, CONF_URL, CONF_VERIFY_SSL
 from homeassistant.core import HomeAssistant, State, callback
-from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers import (
+    device_registry as dr,
+    entity_registry as er,
+    issue_registry as ir,
+)
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from yarl import URL
 
-from ..const import ADAPTER_OCTOPRINT, LOGGER, SOURCE_PRINT, SUPPORT_SOURCE
-from ..models import Slot, to_float
+from ..const import (
+    ADAPTER_OCTOPRINT,
+    DOMAIN as RESPOOL_DOMAIN,
+    ISSUE_OCTOPRINT,
+    LOGGER,
+    SOURCE_PRINT,
+    SUBENTRY_OCTOPRINT,
+    SUPPORT_SOURCE,
+)
+from ..models import Slot, SpoolEntry, to_float
 from .base import EntityAdapter, Tracked, active_slot_id, device_label, state_value
 from .meter import UsageMeter
 
@@ -76,6 +90,10 @@ NOTE = (
     "OctoPrint has no reel reader: assign the spool you load. Each print is charged "
     "when it ends, from OctoPrint's filament estimate for the file and the share printed."
 )
+NOTE_CONNECT = (
+    "ReSpool can't read this printer's filament use yet, so its prints are not charged. "
+    "Add an OctoPrint connection on ReSpool's integration page."
+)
 NOTE_SPOOLMAN = (
     '"Read usage from Spoolman" is on, so ReSpool takes this spool\'s use from Spoolman '
     "(OctoPrint's Spoolman plugin) and does not count OctoPrint prints itself. Turn it "
@@ -92,15 +110,45 @@ def printing_state(value: str | None) -> bool | None:
     return None
 
 
-def job_url(data: Mapping[str, Any]) -> URL:
-    """Return the /api/job address of an OctoPrint config entry."""
-    path = str(data.get("path") or "/").strip("/")
-    return URL.build(
-        scheme="https" if data.get("ssl") else "http",
-        host=str(data["host"]),
-        port=int(data["port"]),
-        path=f"/{path}/api/job" if path else "/api/job",
-    )
+class OctoPrintError(Exception):
+    """OctoPrint could not be read.
+
+    `reason` is the error key the config flow shows. The text goes in
+    diagnostics, so it never holds the address or the key.
+    """
+
+    def __init__(self, reason: str, message: str) -> None:
+        """Initialise with the reason and a short text."""
+        super().__init__(message)
+        self.reason = reason
+
+
+def job_url(address: str) -> URL:
+    """Return the /api/job address of an OctoPrint."""
+    return URL(address.rstrip("/")) / "api" / "job"
+
+
+async def async_read_job(hass: HomeAssistant, connection: Mapping[str, Any]) -> dict[str, Any]:
+    """Return OctoPrint's /api/job answer; raise OctoPrintError when there is none."""
+    session = async_get_clientsession(hass, verify_ssl=bool(connection.get(CONF_VERIFY_SSL, True)))
+    try:
+        async with asyncio.timeout(FETCH_TIMEOUT):
+            response = await session.get(
+                job_url(connection[CONF_URL]), headers={"X-Api-Key": connection[CONF_API_KEY]}
+            )
+            if response.status in (401, 403):
+                raise OctoPrintError("invalid_auth", f"OctoPrint answered {response.status}")
+            if response.status != 200:
+                raise OctoPrintError("not_octoprint", f"OctoPrint answered {response.status}")
+            body = await response.json(content_type=None)
+    except (aiohttp.ClientError, TimeoutError) as err:
+        # The error's text can hold the address; keep only its kind.
+        raise OctoPrintError("cannot_connect", type(err).__name__) from err
+    except ValueError as err:
+        raise OctoPrintError("not_octoprint", type(err).__name__) from err
+    if not isinstance(body, dict) or "job" not in body:
+        raise OctoPrintError("not_octoprint", "The answer has no job")
+    return body
 
 
 def used_estimate_mm(body: Any) -> float | None:
@@ -183,12 +231,58 @@ class OctoPrintAdapter(EntityAdapter):
 
     @callback
     def async_shutdown(self) -> None:
-        """Stop settle timers and reads in flight too."""
+        """Stop settle timers and reads in flight too, and take back the notices."""
         for meter in self.meters.values():
             meter.async_shutdown()
         for task in list(self._tasks):
             task.cancel()
+        for group in self.groups():
+            self._notice(group[1], None)
         super().async_shutdown()
+
+    # ------------------------------------------------------------- connection
+
+    def _connection(self, device_id: str) -> Mapping[str, Any] | None:
+        """Return the address and key the user gave ReSpool for a printer."""
+        for subentry in self.manager.entry.subentries.values():
+            if (
+                subentry.subentry_type == SUBENTRY_OCTOPRINT
+                and subentry.data[CONF_DEVICE_ID] == device_id
+            ):
+                return subentry.data
+        return None
+
+    @callback
+    def _notice(self, device_id: str, key: str | None) -> None:
+        """Show a repair notice about a printer's connection, or clear it."""
+        issue_id = ISSUE_OCTOPRINT.format(device_id)
+        if key is None:
+            ir.async_delete_issue(self.hass, RESPOOL_DOMAIN, issue_id)
+            return
+        ir.async_create_issue(
+            self.hass,
+            RESPOOL_DOMAIN,
+            issue_id,
+            is_fixable=False,
+            is_persistent=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=key,
+            translation_placeholders={"printer": device_label(self.device(device_id)) or self.name},
+        )
+
+    @callback
+    def _check_connected(self, device_id: str) -> None:
+        """Say so when a spool is assigned to a printer ReSpool can't read."""
+        if self._connection(device_id) is not None:
+            return
+        assigned = self.manager.registry.spool_in_slot(active_slot_id(self.key, device_id))
+        # With usage read from Spoolman, OctoPrint's plugin counts the prints.
+        needed = assigned is not None and not self.manager.spoolman_reads_usage
+        self._notice(device_id, "octoprint_not_connected" if needed else None)
+
+    async def async_spool_bound(self, slot: Slot, spool: SpoolEntry, source: str) -> None:
+        """Say so when the spool's prints can't be charged."""
+        self._check_connected(slot.slot_id.split(":")[1])
 
     # ------------------------------------------------------------------ slots
 
@@ -206,7 +300,10 @@ class OctoPrintAdapter(EntityAdapter):
             device_id = group[1]
             if "state" not in self.roles(group):
                 continue
-            note = NOTE_SPOOLMAN if self._spoolman_charges(device_id) else NOTE
+            if self._spoolman_charges(device_id):
+                note = NOTE_SPOOLMAN
+            else:
+                note = NOTE if self._connection(device_id) else NOTE_CONNECT
             out.append(
                 self.active_slot(device_id, device_label(self.device(device_id)), write_note=note)
             )
@@ -220,8 +317,11 @@ class OctoPrintAdapter(EntityAdapter):
 
     def reel_leaves(self, slot_id: str, spool_id: str, late: bool) -> bool:
         """Charge the reel what the open print was seen to use."""
-        if (meter := self.meters.get(slot_id.split(":")[1])) is not None:
+        device_id = slot_id.split(":")[1]
+        if (meter := self.meters.get(device_id)) is not None:
             meter.release()
+        if self._connection(device_id) is None:
+            self._notice(device_id, None)
         return True
 
     def _meter(self, device_id: str) -> UsageMeter:
@@ -252,6 +352,7 @@ class OctoPrintAdapter(EntityAdapter):
 
     def _start(self, device_id: str) -> None:
         """Open a print: the estimate starts again from zero."""
+        self._check_connected(device_id)
         meter = self._meter(device_id)
         job = meter.job
         if job is None or job.get("ending"):
@@ -260,35 +361,18 @@ class OctoPrintAdapter(EntityAdapter):
 
     async def _fetch(self, device_id: str) -> None:
         """Read the job's estimate from OctoPrint and feed it to the meter."""
-        tracked = self.roles(("printer", device_id)).get("state")
-        entry = (
-            self.hass.config_entries.async_get_entry(tracked.config_entry_id)
-            if tracked and tracked.config_entry_id
-            else None
-        )
-        if entry is None:
+        if (connection := self._connection(device_id)) is None:
             return
         self._last_fetch[device_id] = time.monotonic()
-        data = entry.data
         try:
-            url = job_url(data)
-            api_key = str(data["api_key"])
-        except KeyError, TypeError, ValueError:
-            self.errors[device_id] = "The OctoPrint entry has no address or API key."
-            return
-        session = async_get_clientsession(self.hass, verify_ssl=bool(data.get("verify_ssl", True)))
-        try:
-            async with asyncio.timeout(FETCH_TIMEOUT):
-                response = await session.get(url, headers={"X-Api-Key": api_key})
-                if response.status != 200:
-                    self.errors[device_id] = f"OctoPrint answered {response.status}"
-                    return
-                body = await response.json(content_type=None)
-        except (aiohttp.ClientError, TimeoutError, ValueError) as err:
-            # The error's text can hold the address; keep only its kind.
-            self.errors[device_id] = type(err).__name__
+            body = await async_read_job(self.hass, connection)
+        except OctoPrintError as err:
+            self.errors[device_id] = str(err)
+            if err.reason == "invalid_auth":
+                self._notice(device_id, "octoprint_refused")
             return
         self.errors.pop(device_id, None)
+        self._notice(device_id, None)
         self.jobs[device_id] = job_summary(body)
         self._meter(device_id).reading(used_estimate_mm(body))
 
@@ -312,6 +396,7 @@ class OctoPrintAdapter(EntityAdapter):
             if "state" not in roles:
                 continue
             device_id = group[1]
+            self._check_connected(device_id)
             active = printing_state(state_value(self.get_state(roles["state"])))
             meter = self._meter(device_id)
             if active and meter.job is None:
@@ -354,6 +439,9 @@ class OctoPrintAdapter(EntityAdapter):
     def diagnostics(self) -> dict[str, Any]:
         """Return adapter details, with each printer's open print and last read error."""
         return super().diagnostics() | {
+            "connected": {
+                group[1]: self._connection(group[1]) is not None for group in self.groups()
+            },
             "meters": {key: meter.data for key, meter in self.meters.items()},
             "errors": dict(self.errors),
             "jobs": dict(self.jobs),

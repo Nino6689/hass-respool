@@ -512,7 +512,7 @@ async def test_octoprint_ended_out_of_sight(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
     printer = test_octoprint.add_octoprint(hass)
-    await setup_respool(hass)
+    await setup_respool(hass, subentries=[test_octoprint.connection(printer)])
     slot_id = test_octoprint.active(printer)
     await two_reels(hass, slot_id)
     state = printer.entities["state"]

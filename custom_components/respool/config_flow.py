@@ -14,10 +14,14 @@ from homeassistant.config_entries import (
     OptionsFlow,
     SubentryFlowResult,
 )
+from homeassistant.const import CONF_API_KEY, CONF_DEVICE_ID, CONF_URL, CONF_VERIFY_SSL
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.selector import (
     BooleanSelector,
+    DeviceFilterSelectorConfig,
+    DeviceSelector,
+    DeviceSelectorConfig,
     EntitySelector,
     EntitySelectorConfig,
     NumberSelector,
@@ -32,6 +36,8 @@ from homeassistant.helpers.selector import (
 )
 import voluptuous as vol
 
+from .adapters.base import device_label
+from .adapters.octoprint import DOMAIN as OCTOPRINT_DOMAIN, OctoPrintError, async_read_job
 from .const import (
     ADAPTER_CUSTOM,
     ADAPTER_KEYS,
@@ -60,6 +66,7 @@ from .const import (
     REMAINING_GRAMS,
     REMAINING_PERCENT,
     SUBENTRY_CUSTOM_SLOT,
+    SUBENTRY_OCTOPRINT,
     spoolman_reads_usage,
 )
 from .spoolman import NotSpoolman, SpoolmanError, async_validate_spoolman, normalise_url
@@ -142,8 +149,8 @@ class RespoolConfigFlow(ConfigFlow, domain=DOMAIN):
     def async_get_supported_subentry_types(
         cls, config_entry: ConfigEntry
     ) -> dict[str, type[ConfigSubentryFlow]]:
-        """Custom slots are added, edited and deleted as subentries."""
-        return {SUBENTRY_CUSTOM_SLOT: CustomSlotFlow}
+        """Custom slots and OctoPrint connections are added, edited and deleted as subentries."""
+        return {SUBENTRY_CUSTOM_SLOT: CustomSlotFlow, SUBENTRY_OCTOPRINT: OctoPrintFlow}
 
 
 class RespoolOptionsFlow(OptionsFlow):
@@ -316,3 +323,86 @@ class CustomSlotFlow(ConfigSubentryFlow):
                 ):
                     errors[CONF_USED_ENTITY] = "used_in_another_slot"
         return data
+
+
+def octoprint_schema(*, new: bool) -> vol.Schema:
+    """Return the form for an OctoPrint connection; an edit may leave the key out."""
+    key = vol.Required(CONF_API_KEY) if new else vol.Optional(CONF_API_KEY)
+    return vol.Schema(
+        {
+            vol.Required(CONF_DEVICE_ID): DeviceSelector(
+                DeviceSelectorConfig(
+                    filter=DeviceFilterSelectorConfig(integration=OCTOPRINT_DOMAIN)
+                )
+            ),
+            vol.Required(CONF_URL): URL_SELECTOR,
+            key: TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
+            vol.Required(CONF_VERIFY_SSL, default=True): BooleanSelector(),
+        }
+    )
+
+
+class OctoPrintFlow(ConfigSubentryFlow):
+    """Give ReSpool an address and API key of its own for an OctoPrint printer."""
+
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        """Connect a printer."""
+        if not self.hass.config_entries.async_entries(OCTOPRINT_DOMAIN):
+            return self.async_abort(reason="no_octoprint")
+        return await self._form("user", user_input, None)
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Edit a connection."""
+        return await self._form("reconfigure", user_input, self._get_reconfigure_subentry())
+
+    async def _form(
+        self, step_id: str, user_input: dict[str, Any] | None, subentry: ConfigSubentry | None
+    ) -> SubentryFlowResult:
+        errors: dict[str, str] = {}
+        stored = dict(subentry.data) if subentry else {}
+        # The stored key is never sent back to the form: left empty, it stays.
+        stored_key = stored.pop(CONF_API_KEY, "")
+        if user_input is not None:
+            data = user_input | {
+                CONF_API_KEY: user_input.get(CONF_API_KEY, "").strip() or stored_key
+            }
+            await self._validate(data, subentry, errors)
+            if not errors:
+                device = dr.async_get(self.hass).async_get(data[CONF_DEVICE_ID])
+                title = device_label(device) or "OctoPrint"
+                if subentry is None:
+                    return self.async_create_entry(title=title, data=data)
+                return self.async_update_and_abort(
+                    self._get_entry(), subentry, title=title, data=data
+                )
+        return self.async_show_form(
+            step_id=step_id,
+            data_schema=self.add_suggested_values_to_schema(
+                octoprint_schema(new=subentry is None), stored if user_input is None else user_input
+            ),
+            errors=errors,
+        )
+
+    async def _validate(
+        self, data: dict[str, Any], subentry: ConfigSubentry | None, errors: dict[str, str]
+    ) -> None:
+        """Tidy the address and try the connection."""
+        for other_id, other in self._get_entry().subentries.items():
+            if (
+                other.subentry_type == SUBENTRY_OCTOPRINT
+                and (subentry is None or other_id != subentry.subentry_id)
+                and other.data[CONF_DEVICE_ID] == data[CONF_DEVICE_ID]
+            ):
+                errors[CONF_DEVICE_ID] = "already_connected"
+        try:
+            data[CONF_URL] = normalise_url(data[CONF_URL])
+        except ValueError:
+            errors[CONF_URL] = "invalid_url"
+        if errors:
+            return
+        try:
+            await async_read_job(self.hass, data)
+        except OctoPrintError as err:
+            errors[CONF_API_KEY if err.reason == "invalid_auth" else CONF_URL] = err.reason
