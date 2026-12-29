@@ -53,7 +53,8 @@ def totals_identifier(entry_id: str) -> tuple[str, str]:
 # What a field report snapshot keeps (docs/FIELD_REPORTS.md): the domains
 # adapters read, without the attributes that can carry a credential.
 SNAPSHOT_DOMAINS = frozenset({"sensor", "binary_sensor", "number", "select", "text", "switch"})
-SNAPSHOT_DROP = frozenset({"entity_picture", "access_token"})
+# friendly_name repeats the name the user gave the device.
+SNAPSHOT_DROP = frozenset({"entity_picture", "access_token", "friendly_name"})
 
 
 class RespoolManager:
@@ -661,35 +662,29 @@ class RespoolManager:
         """Return the devices, registry entries and states the adapters read.
 
         This is what a field report needs to replay a printer through its
-        adapter (docs/FIELD_REPORTS.md): every entity of a printer integration
-        ReSpool knows, every entity carrying the slot contract attribute and
-        every entity an adapter follows, with their devices.
+        adapter (docs/FIELD_REPORTS.md): the entities an adapter follows and
+        their devices. Nothing else of a printer integration, which may have
+        entities about the user's account.
         """
         ent_reg = er.async_get(self.hass)
         dev_reg = dr.async_get(self.hass)
-        platforms = {cls.domain for cls in ADAPTER_CLASSES if cls.domain}
-        followed = {
-            tracked.entity_id
-            for adapter in self.adapters.values()
-            if isinstance(adapter, EntityAdapter)
-            for tracked in adapter.tracked.values()
-        }
+        # Only the kinds of entity an adapter reads: never a camera or an
+        # image, whose picture URL carries an access token.
+        followed = sorted(
+            {
+                tracked.entity_id
+                for adapter in self.adapters.values()
+                if isinstance(adapter, EntityAdapter)
+                for tracked in adapter.tracked.values()
+                if tracked.entity_id.split(".", 1)[0] in SNAPSHOT_DOMAINS
+            }
+        )
         entities: list[dict[str, Any]] = []
-        entity_ids: set[str] = set()
         device_ids: set[str] = set()
-        for entry in sorted(ent_reg.entities.values(), key=lambda e: e.entity_id):
-            state = self.hass.states.get(entry.entity_id)
-            # Only the kinds of entity an adapter reads: never a camera or an
-            # image, whose picture URL carries an access token.
-            if entry.domain not in SNAPSHOT_DOMAINS:
+        for entity_id in followed:
+            # A custom slot can follow an entity that is not in the registry.
+            if (entry := ent_reg.async_get(entity_id)) is None:
                 continue
-            if not (
-                entry.platform in platforms
-                or entry.entity_id in followed
-                or (state is not None and "respool_slot_contract" in state.attributes)
-            ):
-                continue
-            entity_ids.add(entry.entity_id)
             if entry.device_id:
                 device_ids.add(entry.device_id)
             entities.append(
@@ -719,9 +714,7 @@ class RespoolManager:
             if device.via_device_id:
                 pending.append(device.via_device_id)
         states = []
-        for entity_id in sorted(entity_ids | followed):
-            if entity_id.split(".", 1)[0] not in SNAPSHOT_DOMAINS:
-                continue
+        for entity_id in followed:
             if (state := self.hass.states.get(entity_id)) is not None:
                 attributes = {k: v for k, v in state.attributes.items() if k not in SNAPSHOT_DROP}
                 states.append(

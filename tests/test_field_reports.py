@@ -4,8 +4,8 @@ Each `tests/fixtures/field/<adapter>/<case>.json` holds the devices, registry
 entries and states of a printer, in the shape of the `printer_integrations`
 section of ReSpool's diagnostics, then the spools and bindings to start with,
 the later states to replay, and the slots and charges expected at the end.
-`entry_data` gives a printer integration's config entry data (made up: never
-a real address or key), and a step's `http` what the printer's own API
+`subentries` gives ReSpool's custom slots and OctoPrint connections (made up:
+never a real address or key), and a step's `http` what the printer's own API
 answers from then on (OctoPrint's /api/job, from the adapter's `jobs` in
 diagnostics).
 """
@@ -70,9 +70,7 @@ async def build_printers(hass: HomeAssistant, case: dict[str, Any]) -> dict[str,
     entities = case.get("entities", [])
     entries: dict[str, MockConfigEntry] = {}
     for platform in sorted({e["platform"] for e in entities}):
-        entries[platform] = MockConfigEntry(
-            domain=platform, title=platform, data=case.get("entry_data", {}).get(platform, {})
-        )
+        entries[platform] = MockConfigEntry(domain=platform, title=platform)
         entries[platform].add_to_hass(hass)
         hass.config.components.add(platform)
     device_platform = {e["device_id"]: e["platform"] for e in entities if e.get("device_id")}
@@ -187,10 +185,22 @@ async def test_diagnostics_snapshot_has_the_fixture_shape(
 ) -> None:
     """What a tester sends (diagnostics) is what a case holds."""
     printer = add_anycubic(hass)
+    slot_1 = printer.entities["ace_slot_1"]
+    set_states(
+        hass,
+        [
+            {
+                "entity_id": slot_1,
+                "state": hass.states.get(slot_1).state,
+                "attributes": hass.states.get(slot_1).attributes
+                | {"entity_picture": "/api/image_proxy/x?token=secret", "serial_number": "SN123"},
+            }
+        ],
+    )
     hass.states.async_set("sensor.ender3_filament_used", "1", {"unit_of_measurement": "g"})
     hass.states.async_set("sensor.unrelated", "1")
-    # A printer integration's camera, and a sensor with a picture and a serial:
-    # none of that may reach a file people post on GitHub.
+    # A printer integration's camera, and a sensor no adapter reads: neither
+    # may reach a file people post on GitHub, nor may a picture or a serial.
     camera = er.async_get(hass).async_get_or_create(
         "camera", "anycubic_cloud", "A4E88D000001-camera", device_id=printer.printer_device.id
     )
@@ -202,11 +212,7 @@ async def test_diagnostics_snapshot_has_the_fixture_shape(
     picture = er.async_get(hass).async_get_or_create(
         "sensor", "anycubic_cloud", "A4E88D000001-job_preview", device_id=printer.printer_device.id
     )
-    hass.states.async_set(
-        picture.entity_id,
-        "ok",
-        {"entity_picture": "/api/image_proxy/x?token=secret", "serial_number": "SN123"},
-    )
+    hass.states.async_set(picture.entity_id, "secret")
     entry = MockConfigEntry(
         domain=DOMAIN,
         title="ReSpool",
@@ -262,7 +268,8 @@ async def test_diagnostics_snapshot_has_the_fixture_shape(
     assert slot_state["attributes"]["sku"] == "AHPLGY-106-A30001"
     assert camera.entity_id not in state_ids
     assert camera.entity_id not in {e["entity_id"] for e in snapshot["entities"]}
-    preview = next(s for s in snapshot["states"] if s["entity_id"] == picture.entity_id)
-    assert "entity_picture" not in preview["attributes"]
-    assert preview["attributes"]["serial_number"] == "**REDACTED**"
+    assert picture.entity_id not in state_ids
+    assert picture.entity_id not in {e["entity_id"] for e in snapshot["entities"]}
+    assert "entity_picture" not in slot_state["attributes"]
+    assert slot_state["attributes"]["serial_number"] == "**REDACTED**"
     assert "secret" not in str(data)

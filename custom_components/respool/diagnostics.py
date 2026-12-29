@@ -1,4 +1,8 @@
-"""Diagnostics for ReSpool. Tag UIDs are redacted; the Spoolman URL keeps only its host."""
+"""Diagnostics for ReSpool, which people attach to public issues.
+
+Tag UIDs, keys and the names users give their devices are redacted; the
+Spoolman URL keeps only its host.
+"""
 
 from __future__ import annotations
 
@@ -28,6 +32,13 @@ TO_REDACT = {
     "ip_address",
     "mac",
     "mac_address",
+    "api_key",
+    # The name a user gave a device, and the slot fields made from it. The
+    # slot id says which printer, unit and slot it is.
+    "name_by_user",
+    "printer",
+    "unit",
+    "label",
 }
 
 
